@@ -54,3 +54,18 @@ CREATE TABLE IF NOT EXISTS advisories (
 
 CREATE INDEX IF NOT EXISTS idx_observations_farm ON observations(farm_id);
 CREATE INDEX IF NOT EXISTS idx_diagnoses_observation ON diagnoses(observation_id);
+
+-- Region alerts published by the admin portal (shown on farmer dashboards / voice assistant briefing).
+-- region NULL = all regions. message_hi is optional hand-written Hindi (no machine translation needed).
+CREATE TABLE IF NOT EXISTS region_alerts (
+    alert_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    region      TEXT,
+    domain      TEXT CHECK (domain IN ('crop','livestock') OR domain IS NULL),
+    severity    TEXT NOT NULL DEFAULT 'medium' CHECK (severity IN ('low','medium','high')),
+    title       TEXT NOT NULL,
+    message     TEXT NOT NULL,
+    title_hi    TEXT,
+    message_hi  TEXT,
+    expires_at  TEXT,
+    created_at  TEXT DEFAULT (datetime('now'))
+);

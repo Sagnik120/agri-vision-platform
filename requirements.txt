@@ -36,3 +36,5 @@ onnxruntime>=1.17.0
 fastapi>=0.115
 python-multipart>=0.0.9
 uvicorn>=0.30
+# Free neural Hindi/English voice for the farmer voice assistant (no API key)
+edge-tts>=7.0

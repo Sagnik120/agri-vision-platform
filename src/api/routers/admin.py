@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
+from src.api import alerts as region_alerts
 from src.api import diagnosis_service, translation
 from src.api.config import PROJECT_ROOT, settings
 from src.api.security import issue_token, read_token
@@ -381,3 +382,47 @@ def system(_: str = Depends(current_admin)) -> dict:
                     "uploads_bytes": uploads_bytes},
         "models": models,
     }
+
+
+# ---------------------------------------------------------------------------
+# Region alerts (shown to farmers on the dashboard, /alerts and in the voice briefing)
+# ---------------------------------------------------------------------------
+
+class AlertIn(BaseModel):
+    region: str | None = None
+    domain: str | None = None
+    severity: str = "medium"
+    title: str
+    message: str
+    title_hi: str | None = None
+    message_hi: str | None = None
+    days: int = 14
+
+
+@router.get("/alerts")
+def list_alerts(_: str = Depends(current_admin)) -> list[dict]:
+    return region_alerts.list_admin_alerts(include_expired=True)
+
+
+@router.post("/alerts", status_code=status.HTTP_201_CREATED)
+def create_alert(body: AlertIn, _: str = Depends(current_admin)) -> dict:
+    from src.zone1_edge.context.farm_context import INDIAN_REGIONS
+
+    if body.region and body.region not in INDIAN_REGIONS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown region.")
+    if body.domain not in (None, "", "crop", "livestock"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "domain must be crop or livestock.")
+    if body.severity not in ("low", "medium", "high"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "severity must be low, medium or high.")
+    if not body.title.strip() or not body.message.strip():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Title and message are required.")
+    return region_alerts.create_admin_alert(
+        body.region, body.domain or None, body.severity, body.title.strip(), body.message.strip(),
+        (body.title_hi or "").strip() or None, (body.message_hi or "").strip() or None, max(1, min(body.days, 90)),
+    )
+
+
+@router.delete("/alerts/{alert_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_alert(alert_id: int, _: str = Depends(current_admin)) -> None:
+    if not region_alerts.delete_admin_alert(alert_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Alert not found.")

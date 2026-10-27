@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from src.api import translation  # noqa: E402
 from src.api.config import settings  # noqa: E402
-from src.api.routers import admin, auth, diagnoses, farm, meta  # noqa: E402
+from src.api.routers import admin, assistant, auth, diagnoses, farm, meta  # noqa: E402
 from src.zone3_memory.db import farm_memory  # noqa: E402
 
 
@@ -36,7 +36,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (meta.router, auth.router, farm.router, diagnoses.router, admin.router):
+for r in (meta.router, auth.router, farm.router, diagnoses.router, assistant.router, admin.router):
     app.include_router(r, prefix="/api/v1")
 
 

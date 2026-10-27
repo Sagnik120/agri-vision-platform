@@ -179,7 +179,7 @@ def _restore(text: str, kept: list[str]) -> str:
 
 
 def _sentences(text: str) -> list[str]:
-    return [s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s]
+    return [s for s in re.split(r"(?<=[.!?।॥])\s+", text.strip()) if s]
 
 
 def translate_many(texts: list[str]) -> list[str] | None:

@@ -6,6 +6,7 @@ import os
 
 from fastapi import APIRouter
 
+from src.api import voice
 from src.api.config import settings
 from src.zone1_edge.context.farm_context import INDIAN_REGIONS, SEASONS, infer_season
 
@@ -34,5 +35,6 @@ def meta() -> dict:
         "seasons": list(SEASONS),
         "current_season": infer_season(),
         "voice_enabled": settings.voice_enabled,
+        "neural_voice": voice.tts_available(),
         "demo_otp": settings.demo_otp,
     }

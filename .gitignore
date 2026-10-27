@@ -42,6 +42,7 @@ results/zone2/llm_compare/
 
 # Photos + diagnosis sidecars saved by the web API (src/api)
 results/api_uploads/
+results/tts_cache/
 
 # ./demo.sh logs
 results/demo_logs/
