@@ -39,6 +39,8 @@ export interface Meta {
   seasons: string[];
   current_season: string;
   voice_enabled: boolean;
+  /** Server can speak with a neural Hindi/English voice (edge-tts). */
+  neural_voice?: boolean;
   demo_otp: boolean;
 }
 
@@ -133,4 +135,50 @@ export interface DiagnosisInput {
   farmerText: string;
   sensor?: SensorReading | null;
   season?: string | null;
+}
+
+export type AlertSeverity = "low" | "medium" | "high";
+
+/** One entry of GET /alerts. Precautions come from the offline knowledge base. */
+export interface RegionAlert {
+  id: string;
+  source: "admin" | "outbreak" | "season";
+  severity: AlertSeverity;
+  domain?: Domain | null;
+  region?: string | null;
+  // outbreak / season
+  condition?: string;
+  cases?: number;
+  farms?: number;
+  last_seen?: string;
+  window_days?: number;
+  description?: string;
+  precautions?: string[];
+  watch_for?: string;
+  safety_critical?: boolean;
+  // admin broadcast
+  title?: string;
+  message?: string;
+  title_hi?: string | null;
+  message_hi?: string | null;
+  created_at?: string;
+  expires_at?: string | null;
+}
+
+export interface AlertsResponse {
+  region: string | null;
+  season: string;
+  generated_at: string;
+  alerts: RegionAlert[];
+  seasonal: RegionAlert[];
+  counts: { high: number; total: number };
+}
+
+export interface AskResult {
+  answer: string;
+  lang: "en" | "hi";
+  backend: "gemini" | "knowledge_base";
+  sources: string[];
+  translated: boolean;
+  answer_en?: string;
 }

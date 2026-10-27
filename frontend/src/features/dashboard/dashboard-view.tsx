@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Beef, CalendarDays, CheckCircle2, CloudOff, ListChecks, MapPin, ScanLine, Sprout, TriangleAlert } from "lucide-react";
+import { ArrowRight, Beef, CalendarDays, CheckCircle2, CloudOff, LayoutGrid, ListChecks, MapPin, Mic, ScanLine, Sprout, TriangleAlert, WifiOff } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 
@@ -11,7 +11,11 @@ import { Card } from "@/components/ui/card";
 import { greetingKey } from "@/core/format";
 import type { MessageKey } from "@/core/i18n";
 import { HistoryCard, HistoryCardSkeleton } from "@/features/history/history-card";
+import { DashboardAlerts } from "@/features/alerts/alerts-view";
 import { useHistory, useMeta, useStats } from "@/features/farm/queries";
+import { useOnline } from "@/features/voice/speech";
+import { VoiceAssistant } from "@/features/voice/voice-assistant";
+import { storage, useStoredValue } from "@/lib/storage";
 import { useI18n } from "@/providers/language-provider";
 import { useSession } from "@/providers/session-provider";
 
@@ -33,12 +37,18 @@ function StatTile({ icon: Icon, label, value, tone }: { icon: typeof ListChecks;
   );
 }
 
+const ASSISTANT_KEY = "agrivision.assistant";
+
 export function DashboardView() {
   const { t, lang, n, region, text } = useI18n();
   const { farmer } = useSession();
   const stats = useStats();
   const history = useHistory();
   const meta = useMeta();
+  const online = useOnline();
+  // The voice assistant is the default home screen; farmers can switch to the classic view any time.
+  const assistantOn = useStoredValue(ASSISTANT_KEY) !== "off";
+  const toggleAssistant = () => storage.set(ASSISTANT_KEY, assistantOn ? "off" : "on");
 
   const seasonLabel = (s: string) => (["kharif", "rabi", "zaid"].includes(s) ? t(`season.${s}` as MessageKey) : s);
   const firstName = farmer?.name?.split(" ")[0] ?? "";
@@ -65,8 +75,23 @@ export function DashboardView() {
               <CalendarDays className="size-4" /> {t("dash.season")}: {seasonLabel(meta.data.current_season)}
             </span>
           )}
+          <button
+            onClick={toggleAssistant}
+            className="inline-flex h-9 items-center gap-2 rounded-full border border-leaf/30 bg-leaf-50 px-3.5 text-sm font-semibold text-leaf transition-colors hover:bg-leaf-100"
+          >
+            {assistantOn ? <LayoutGrid className="size-4" /> : <Mic className="size-4" />}
+            {assistantOn ? t("va.classic") : t("va.useAssistant")}
+          </button>
         </div>
       </div>
+
+      {assistantOn && (online ? (
+        <VoiceAssistant />
+      ) : (
+        <div className="flex items-center gap-3 rounded-2xl border border-line bg-paper-2 px-4 py-3 text-sm font-medium text-ink-2" role="status">
+          <WifiOff className="size-4 shrink-0 text-ink-3" /> {t("va.offline")}
+        </div>
+      ))}
 
       <Link href="/diagnose" className="group block">
         <motion.div
@@ -90,6 +115,8 @@ export function DashboardView() {
           </div>
         </motion.div>
       </Link>
+
+      <DashboardAlerts />
 
       {stats.isError ? (
         <ErrorState message={text((stats.error as Error).message)} onRetry={() => stats.refetch()} retryLabel={t("common.retry")} />

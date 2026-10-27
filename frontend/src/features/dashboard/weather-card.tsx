@@ -29,9 +29,9 @@ const REGION_COORDS: Record<string, [number, number]> = {
 
 const GPS_KEY = "agrivision.weather.gps";
 
-interface Place { lat: number; lon: number; source: "gps" | "region" | "default"; region?: string }
+export interface Place { lat: number; lon: number; source: "gps" | "region" | "default"; region?: string }
 
-interface Forecast {
+export interface Forecast {
   current: {
     temperature_2m: number; apparent_temperature: number; relative_humidity_2m: number; precipitation: number;
     weather_code: number; wind_speed_10m: number; is_day: number;
@@ -42,7 +42,7 @@ interface Forecast {
   };
 }
 
-async function fetchForecast(lat: number, lon: number): Promise<Forecast> {
+export async function fetchForecast(lat: number, lon: number): Promise<Forecast> {
   const q = new URLSearchParams({
     latitude: lat.toFixed(3), longitude: lon.toFixed(3), timezone: "auto", forecast_days: "5",
     current: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,is_day",
@@ -63,7 +63,7 @@ async function fetchPlaceName(lat: number, lon: number, lang: string): Promise<s
 }
 
 /** WMO weather code -> icon + message key. */
-function describe(code: number): { icon: LucideIcon; key: MessageKey } {
+export function describe(code: number): { icon: LucideIcon; key: MessageKey } {
   if (code === 0) return { icon: Sun, key: "weather.code.clear" };
   if (code <= 2) return { icon: CloudSun, key: "weather.code.partly" };
   if (code === 3) return { icon: Cloud, key: "weather.code.cloudy" };
@@ -88,7 +88,7 @@ function farmTips(f: Forecast): MessageKey[] {
   return tips;
 }
 
-function usePlace(): [Place, () => void, boolean] {
+export function usePlace(): [Place, () => void, boolean] {
   const { farmer } = useSession();
   const gpsRaw = useStoredValue(GPS_KEY);
   const [locating, setLocating] = useState(false);

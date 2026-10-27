@@ -68,6 +68,23 @@ export interface SystemInfo {
   models: { name: string; present: boolean; size_bytes: number }[];
 }
 
+export interface AdminAlertInput {
+  region: string | null;
+  domain: "crop" | "livestock" | null;
+  severity: "low" | "medium" | "high";
+  title: string;
+  message: string;
+  title_hi?: string;
+  message_hi?: string;
+  days: number;
+}
+
+export interface AdminAlert extends AdminAlertInput {
+  id: number;
+  created_at: string;
+  expires_at: string | null;
+}
+
 export const adminToken = () => storage.get(ADMIN_TOKEN_KEY);
 
 export function adminSignOut() {
@@ -119,6 +136,11 @@ export const adminApi = {
   checks: () => get<AdminCheck[]>("/diagnoses"),
   check: (id: number) => get<Diagnosis & { farmer_name: string; region: string | null; farm_id: string }>(`/diagnoses/${id}`),
   system: () => get<SystemInfo>("/system"),
+  alerts: () => get<AdminAlert[]>("/alerts"),
+  createAlert: (body: AdminAlertInput) =>
+    adminFetch("/alerts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then((r) => r.json() as Promise<AdminAlert>),
+  deleteAlert: (id: number) => adminFetch(`/alerts/${id}`, { method: "DELETE" }),
   imageUrl: (id: number) => `${apiUrl(`/admin/diagnoses/${id}/image`)}?token=${encodeURIComponent(adminToken() ?? "")}`,
   async downloadCsv() {
     const res = await adminFetch("/export.csv");
@@ -145,3 +167,4 @@ export const useAdminChecks = () => useQuery({ queryKey: ["admin", "checks"], qu
 export const useAdminCheck = (id: number) =>
   useQuery({ queryKey: ["admin", "check", id], queryFn: () => adminApi.check(id), enabled: Number.isFinite(id) });
 export const useSystem = () => useQuery({ queryKey: ["admin", "system"], queryFn: adminApi.system, refetchInterval: 30_000 });
+export const useAdminAlerts = () => useQuery({ queryKey: ["admin", "alerts"], queryFn: adminApi.alerts });

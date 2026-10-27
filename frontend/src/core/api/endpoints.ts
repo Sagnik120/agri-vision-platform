@@ -1,4 +1,6 @@
 import type {
+  AlertsResponse,
+  AskResult,
   Diagnosis,
   DiagnosisEvent,
   DiagnosisInput,
@@ -33,6 +35,25 @@ export const farmApi = {
   me: () => request<Farmer>("/me"),
   update: (patch: { region?: string }) => request<Farmer>("/me", { method: "PATCH", json: patch }),
   stats: () => request<Stats>("/stats"),
+};
+
+export const alertsApi = {
+  list: () => request<AlertsResponse>("/alerts"),
+};
+
+export const voiceApi = {
+  /** Neural speech as an MP3 blob; throws (503) when the server voice is unavailable. */
+  async tts(text: string, lang: "en" | "hi", signal?: AbortSignal) {
+    const res = await rawRequest("/voice/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, lang }),
+      signal,
+    });
+    return res.blob();
+  },
+  ask: (question: string, lang: "en" | "hi", diagnosisId?: number) =>
+    request<AskResult>("/assistant/ask", { method: "POST", json: { question, lang, diagnosis_id: diagnosisId ?? null } }),
 };
 
 export const diagnosisApi = {

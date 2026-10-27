@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import CoolCheckbox from "@/components/daddy/cool-checkbox";
 import { ConfidenceRing } from "@/components/feedback/confidence-ring";
@@ -18,6 +18,8 @@ import type { MessageKey } from "@/core/i18n";
 import type { Diagnosis } from "@/core/types";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/providers/language-provider";
+
+import { useSpeaker } from "@/features/voice/speech";
 
 import { Brackets } from "./photo-dropzone";
 
@@ -54,24 +56,15 @@ function Callout({ tone, icon: Icon, children }: { tone: "amber" | "brick" | "oc
   );
 }
 
-/** Reads the advice aloud with the browser's speech engine (works offline on most phones). */
+/**
+ * Reads the advice aloud. Uses the server's neural Hindi/English voice; falls back to a device
+ * voice that really speaks the language (most desktops have no Hindi voice, which is why the
+ * old browser-only button stayed silent or mispronounced Devanagari).
+ */
 function useSpeak(text: string) {
-  const [speaking, setSpeaking] = useState(false);
-  const supported = typeof window !== "undefined" && "speechSynthesis" in window;
-  useEffect(() => () => void (supported && window.speechSynthesis.cancel()), [supported]);
-  const toggle = () => {
-    if (!supported) return;
-    if (speaking) {
-      window.speechSynthesis.cancel();
-      return setSpeaking(false);
-    }
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = /[ऀ-ॿ]/.test(text) ? "hi-IN" : "en-IN";
-    u.rate = 0.95;
-    u.onend = u.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(u);
-    setSpeaking(true);
-  };
+  const { speak, stop, speaking } = useSpeaker();
+  const supported = typeof window !== "undefined";
+  const toggle = () => (speaking ? stop() : void speak(text, /[\u0900-\u097F]/.test(text) ? "hi" : "en"));
   return { supported, speaking, toggle };
 }
 
