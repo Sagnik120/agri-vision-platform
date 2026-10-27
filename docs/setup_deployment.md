@@ -33,25 +33,29 @@ Ollama allows you to run large language models locally on your machine with mini
 
 ---
 
-## Step 2: Start the Streamlit Application
+## Step 2: Start the API and the Web App
 
-1. Open a PowerShell window in your project root (`d:\Projects\SIH_Agri_Vision\Codebase\agri-vision-platform`).
-2. Activate your virtual environment:
+> The product UI is now the Next.js web app + FastAPI backend (the Streamlit shell is legacy).
+> On macOS/Linux, `./demo.sh` does Steps 2–3 in one command.
+
+1. In the project root, activate the virtual environment and start the API:
    ```powershell
    .\venv\Scripts\Activate
-   ```
-3. Run the Streamlit app and pipe the logs to the results folder:
-   ```powershell
    mkdir -Force results\deployment
-   streamlit run src/app/streamlit_app.py > results\deployment\streamlit.log 2>&1
+   uvicorn src.api.main:app --host 0.0.0.0 --port 8000 > results\deployment\api.log 2>&1
    ```
-   *(The app is now running locally, usually on `http://localhost:8501`. You won't see the output in the console because it is being saved to the log file).*
-
----
+2. In a second window, build and start the web app:
+   ```powershell
+   cd frontend
+   pnpm install
+   pnpm build
+   pnpm start -p 3000
+   ```
+   The site runs on `http://localhost:3000`. The API runs on `http://localhost:8000`.
 
 ## Step 3: Expose to the Internet via Cloudflare (Accountless)
 
-We will use Cloudflare Tunnel in Quick/Accountless mode to securely expose your local Streamlit app to the public internet.
+We will use Cloudflare Tunnel in Quick/Accountless mode to expose the website and the API (two tunnels). HTTPS is also what lets the browser use the microphone for the voice assistant.
 
 1. **Download Cloudflared (Windows):**
    - Download the `cloudflared.exe` executable for Windows from the [official Cloudflare releases page](https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe).
@@ -61,7 +65,11 @@ We will use Cloudflare Tunnel in Quick/Accountless mode to securely expose your 
    - Open a **new** PowerShell window in your project root.
    - Run the following command to create the tunnel and save the logs (which contain your public URL) to the results folder:
      ```powershell
-     .\cloudflared.exe tunnel --url http://localhost:8501 > results\deployment\cloudflare.log 2>&1
+     .\cloudflared.exe tunnel --url http://localhost:8000 > results\deployment\cloudflare-api.log 2>&1
+     ```
+   - In another window, start a second tunnel for the website. Rebuild the web app first with `NEXT_PUBLIC_API_URL` set to the API tunnel URL:
+     ```powershell
+     .\cloudflared.exe tunnel --url http://localhost:3000 > results\deployment\cloudflare.log 2>&1
      ```
 
 3. **Get Your Public URL:**
@@ -71,12 +79,12 @@ We will use Cloudflare Tunnel in Quick/Accountless mode to securely expose your 
      Select-String -Path "results\deployment\cloudflare.log" -Pattern "trycloudflare.com"
      ```
    - You will see an output containing a URL that looks like `https://<random-words>.trycloudflare.com`. 
-   - **This is your public deployment link!** You can share this link with anyone, and it will serve your local Streamlit app.
+   - **This is your public deployment link!** You can share this link with anyone, and it will serve your local web app.
 
 ---
 
 ## Shutdown Instructions
 When you are done testing/demoing:
 1. Go to the PowerShell window running `cloudflared.exe` and press `Ctrl+C` to stop the tunnel.
-2. Go to the PowerShell window running `streamlit run` and press `Ctrl+C` to stop the web app.
+2. Press `Ctrl+C` in the windows running `uvicorn` and `pnpm start`.
 3. You can quit Ollama from the Windows system tray.

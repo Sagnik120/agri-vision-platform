@@ -123,3 +123,12 @@
 | `src/zone2_cloud/advisory_service.py` | Backend selector + weather + citation verification |
 | `training/` | User-run: dataset audit, 3-stage fine-tuning, moe_gate training, evaluation, LLM data/QLoRA/comparison |
 | `eval/rag_eval.py`, `eval/rag_queries.json`, `eval/kb_coverage_audit.py` | RAG retrieval + citation evaluation, KB coverage audit |
+
+## Voice assistant & regional alerts (see `docs/voice_assistant.md`)
+- `src/api/voice.py`: edge-tts neural speech (Hindi/English, disk cache, 503 → device-voice fallback), language detection, and follow-up answers (Gemini if enabled, else the offline KB, with a dose filter and IndicTrans2 for Hindi).
+- `src/api/alerts.py`: farmer alerts that merge admin broadcasts, anonymous outbreak clusters in the farmer's state (14 days) and a seasonal watchlist, with KB precautions.
+- `src/api/routers/assistant.py`: `/voice/tts`, `/voice/status`, `/assistant/ask`, `/alerts`. Admin alert CRUD is in `routers/admin.py`.
+- `frontend/src/features/voice/speech.ts`: speaker (neural → matching device voice → text), browser speech recognition, online detection, bilingual reply parsers.
+- `frontend/src/features/voice/voice-assistant.tsx`: the guided conversation, which reuses `useDiagnosisRun` so it runs the exact same pipeline as *New check*.
+- `frontend/src/features/alerts/alerts-view.tsx`: Alerts page, alert cards and the dashboard panel. `features/admin/alerts-admin.tsx` is the admin publisher.
+- `tests/api/test_assistant_alerts.py`: API tests with every external service faked.

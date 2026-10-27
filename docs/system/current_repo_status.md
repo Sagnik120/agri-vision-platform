@@ -84,7 +84,7 @@ A strong offline-first architecture is present. `MockGeminiClient`, local HF mod
 
 ## 15. UI / Prototype Status
 ✅ IMPLEMENTED.
-Streamlit app is highly polished, bilingual (English/Hindi), featuring distinct flows for Auto-Detect vs Farm History, and integrating authentication, image upload, symptom text, and sensor sliders.
+The product UI is the Next.js web app (`frontend/`) over the FastAPI backend (`src/api/`). It is bilingual (English/Hindi) and has farmer pages (dashboard, new check with a live pipeline timeline, history, alerts, settings) and an admin portal (overview, checks, farmers, alerts, system). The dashboard opens on the **Kisan Mitra voice assistant** (see `docs/voice_assistant.md`). The Streamlit shell (`src/app/streamlit_app.py`) is legacy.
 
 ## 16. Database / Farm History Status
 ✅ IMPLEMENTED.
@@ -95,7 +95,7 @@ Standard SQLite implementation. Tables for farm, observations, diagnoses, and ad
 A rich pytest suite exists under `tests/` covering Zone 1 (gate, experts, fusion, routing), Zone 2 (gemini, rag), and Zone 3 (auth, memory, stubs).
 
 ## 18. Dependencies & Environment
-- Requires `pillow`, `pytest`, `numpy`, `huggingface_hub`, `transformers`, `torch`, `streamlit`.
+- Requires `pillow`, `pytest`, `numpy`, `huggingface_hub`, `transformers`, `torch`, `fastapi`, `uvicorn`, `edge-tts` (`streamlit` only for the legacy shell). The web app needs Node 20+ and pnpm.
 - Cloud features require `google-genai`, `sentence-transformers`, `faiss-cpu`.
 - Well-documented `requirements.txt`.
 
@@ -146,6 +146,16 @@ A rich pytest suite exists under `tests/` covering Zone 1 (gate, experts, fusion
 | LocalLLMClient + backend selector | ✅ Implemented (needs a served fine-tuned model) |
 | LLM synthetic data / QLoRA / comparison | 🟡 Scripts done; runs pending (user, Gemini + GPU) |
 Details: `docs/system/ai_upgrade_plan.md`.
+
+## 23c. Voice Assistant & Regional Alerts (2026-10-26)
+| Item | Status |
+|---|---|
+| Guided voice assistant on the dashboard (greeting, weather, alerts, language, crop/livestock, photo, sensor, result, follow-up Q&A) | ✅ Implemented (online-only by design) |
+| Speech: browser STT + edge-tts neural Hindi/English voice, device-voice and typing fallbacks | ✅ Implemented (free, no keys) |
+| Hindi "Listen" on results fixed (was browser-only and silent without a Hindi voice) | ✅ Fixed |
+| Follow-up Q&A: Gemini when enabled, offline-KB answer otherwise, IndicTrans2 for Hindi | ✅ Implemented |
+| Regional alerts: outbreak clustering, admin broadcasts (`region_alerts`), seasonal watch, KB precautions | ✅ Implemented |
+| LiveKit | ❌ Evaluated and not adopted (needs paid STT/TTS plugins and extra infra). Rationale in `docs/voice_assistant.md` §4. |
 
 ## 24. Overall Implementation Maturity
 High for a prototype. All three roadmap phases (Phase 1: Verification, Phase 2: RAG/Calibration, Phase 3: Cleanup) are complete. The separation of concerns via data contracts between zones is excellently executed and robust.

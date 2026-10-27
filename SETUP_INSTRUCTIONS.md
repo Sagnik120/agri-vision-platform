@@ -50,26 +50,25 @@ python setup/download_livestock_model.py
 
 ### 2. What to Check in the Implementation
 
-To verify that the entire architecture is working correctly, you should run the Streamlit app (make sure your `venv` is still activated):
+Start the API and the web app (keep the `venv` activated):
 
 ```powershell
-streamlit run src/app/streamlit_app.py
+uvicorn src.api.main:app --reload --port 8000
+cd frontend; pnpm install; pnpm dev        # http://localhost:3000
 ```
 
-Then, perform the following verification steps:
+**Voice assistant (dashboard, needs internet, Chrome/Edge):**
+1. Sign up, then set your state in Settings.
+2. On the Dashboard, tap **Start talking**. You should hear a greeting, today's weather and the nearby alert status, then "Hindi or English?" in both languages.
+3. Say or tap **हिंदी**. The whole UI switches to Hindi. Say **फ़सल** (or **पशु**), add a photo, answer the questions (try "38.5" for temperature, or "छोड़ें" to skip), and listen to the spoken result.
+4. Ask a follow-up question, or say **नहीं** to finish.
+5. **Expected fallbacks:** in Firefox (no speech recognition), you can type or tap. With `TTS_ENABLED=false`, the device voice is used, or text only when the device has no Hindi voice. Going offline hides the assistant and shows a notice, while **New check** still works.
 
-**Test the Local Path (High Confidence):**
-1. Go to the Crop tab.
-2. Upload a test crop image and ensure the farmer text is present.
-3. Click "Analyze Crop".
-4. **Expected:** Assuming the simulated confidence gate returns a high score, you should see the 🟢 LOCAL DECISION banner. The UI should display the advisory instantly without any network calls, proving the edge-first architecture.
+**Alerts:**
+1. Run checks from two or three farmer accounts in the same state with the same disease.
+2. Open **Alerts**. **Expected:** an outbreak card with case and farm counts and KB precautions. A new region shows only the seasonal watchlist.
+3. In `/admin` → **Alerts**, publish an alert for that state (optionally in Hindi). **Expected:** it appears on the farmer's dashboard and Alerts page, and in the assistant's greeting.
 
-**Test the Cloud Path (Low Confidence):**
-1. Go to the Livestock tab.
-2. Upload an image, and set the simulated sensor sliders to anomalous values (e.g., extremely low feed intake and high temperature).
-3. Click "Analyze Livestock".
-4. **Expected:** The confidence gate should detect the anomaly and flag a 🟡 CLOUD ASSIST escalation. It will retrieve RAG snippets, fetch the Farm History from SQLite, and hit the Gemini Client. If `GEMINI_ENABLED=false`, you will see the deterministic mock cloud response.
+**Local vs cloud path:** In **New check**, a confident photo shows the "On-device" badge with no network use. An uncertain or safety-critical case shows "Cloud assist" with RAG citations. With `GEMINI_ENABLED=false`, you get the deterministic mock advisor.
 
-**Verify Farm Memory Persistence (SQLite):**
-1. After running the analyses above, re-run another analysis for either Crop or Livestock.
-2. **Expected:** When escalating to the cloud, the RAG/History spinner will run, and the `build_cloud_payload_stub` will successfully package the previous diagnoses (e.g., "0 days ago: Mock Disease...").
+**Automated:** `pytest tests/api -q` (no network, no LLM calls), then `cd frontend && pnpm lint && pnpm build`.
