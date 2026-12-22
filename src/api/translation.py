@@ -97,10 +97,21 @@ def _shim_transformers_onnx() -> None:
     import sys
     import types
 
-    if importlib.util.find_spec("transformers.onnx") is not None or "transformers.onnx" in sys.modules:
+    # Check sys.modules first: after a failed load our stand-in (no __spec__) is already there,
+    # and find_spec() raises "transformers.onnx.__spec__ is None" on such modules.
+    if "transformers.onnx" in sys.modules:
         return
+    try:
+        if importlib.util.find_spec("transformers.onnx") is not None:
+            return
+    except (ImportError, ValueError):
+        pass
+    import importlib.machinery
+
     onnx = types.ModuleType("transformers.onnx")
     utils = types.ModuleType("transformers.onnx.utils")
+    onnx.__spec__ = importlib.machinery.ModuleSpec("transformers.onnx", None, is_package=True)
+    utils.__spec__ = importlib.machinery.ModuleSpec("transformers.onnx.utils", None)
 
     class OnnxConfig:  # noqa: D401 - placeholder base class
         def __init__(self, *args, **kwargs):
@@ -117,6 +128,15 @@ def _shim_transformers_onnx() -> None:
     sys.modules["transformers.onnx.utils"] = utils
 
 
+def hf_token() -> str | None:
+    """Hugging Face token for the gated IndicTrans2 repo (HF_TOKEN or HUGGINGFACE_TOKEN, placeholders ignored)."""
+    for name in ("HF_TOKEN", "HUGGINGFACE_TOKEN", "HUGGING_FACE_HUB_TOKEN"):
+        v = os.environ.get(name, "").strip()
+        if v and not v.startswith("your_"):
+            return v
+    return None
+
+
 def _load() -> bool:
     if _state["model"] is not None:
         return True
@@ -131,7 +151,8 @@ def _load() -> bool:
 
             from huggingface_hub import snapshot_download
 
-            path = snapshot_download(MODEL_ID, allow_patterns=["*.json", "*.py", "model.SRC", "model.TGT", "*.safetensors"])
+            path = snapshot_download(MODEL_ID, token=hf_token(),
+                                     allow_patterns=["*.json", "*.py", "model.SRC", "model.TGT", "*.safetensors"])
             tok = _IndicTokenizer(path)
             _patch_model_class(path)
             model = AutoModelForSeq2SeqLM.from_pretrained(path, trust_remote_code=True)
@@ -145,7 +166,11 @@ def _load() -> bool:
             logger.info("Translation model loaded: %s", MODEL_ID)
             return True
         except Exception as e:  # noqa: BLE001 - any failure means "no translation"
-            _state.update(error=str(e).splitlines()[0][:300], failed_at=time.time())
+            msg = str(e).splitlines()[0][:300]
+            if "401" in msg or "gated" in str(e).lower():
+                msg = (f"{MODEL_ID} is a gated model: accept its licence on huggingface.co and set "
+                       "HF_TOKEN (or HUGGINGFACE_TOKEN) in .env.")
+            _state.update(error=msg, failed_at=time.time())
             logger.warning("Translation model unavailable (%s): %s", MODEL_ID, e)
             return False
 

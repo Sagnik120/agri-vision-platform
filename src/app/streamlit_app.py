@@ -22,8 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import streamlit as st
 
 from src.zone1_edge.pipeline import run_zone1_pipeline, build_cloud_payload_stub
-from src.zone1_edge.speech import hindi_asr, hindi_tts
-from src.zone2_cloud.gemini import gemini_client
+from src.zone1_edge.speech import hindi_asr
 from src.zone2_cloud import advisory_service
 from src.zone1_edge.context.farm_context import INDIAN_REGIONS, SEASONS, infer_season
 from src.zone2_cloud.rag import retriever
@@ -174,7 +173,7 @@ with st.sidebar:
 
 tab_auto, tab_history = st.tabs(["⚡ Auto-Detect / स्वतः पहचान", "📖 Farm History / खेत का इतिहास"])
 
-def process_pipeline_result(result, farmer_text):
+def process_pipeline_result(result, farmer_text, image_path=None):
     gate = result["gate"]
     
     if gate.get("route") == "reject":
@@ -281,7 +280,7 @@ def process_pipeline_result(result, farmer_text):
                 payload["farmer_text"] = farmer_text or ""
                 payload["farm_history"] = farm_hist
                 payload["retrieved_knowledge"] = rag_knowledge
-                payload["image_path"] = tmp_path
+                payload["image_path"] = image_path
             
                 st.write("4. Consulting cloud advisory model...")
                 cloud_result = advisory_service.generate_advisory(payload)
@@ -380,7 +379,7 @@ with tab_auto:
         with st.spinner("Auto-routing and analyzing..."):
             result = run_zone1_pipeline("auto", tmp_path, farmer_text=farmer_text_auto or None, sensor_reading=sensor_data_auto, mode=EXPERT_MODE, region=FARM_REGION, season=FARM_SEASON)
             
-        process_pipeline_result(result, farmer_text_auto)
+        process_pipeline_result(result, farmer_text_auto, image_path=tmp_path)
 
 
 

@@ -107,7 +107,7 @@ def list_admin_alerts(include_expired: bool = False) -> list[dict]:
 # Farmer view
 # ---------------------------------------------------------------------------
 
-def _outbreaks(region: str, now: datetime) -> list[dict]:
+def _outbreaks(region: str, now: datetime, farm_id: str | None = None) -> list[dict]:
     since = (now - timedelta(days=OUTBREAK_WINDOW_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
     with _connect() as conn:
         rows = conn.execute(
@@ -146,6 +146,8 @@ def _outbreaks(region: str, now: datetime) -> list[dict]:
             "region": region,
             "cases": g["cases"],
             "farms": farms,
+            # Only the asking farmer's own checks: shown as "your farm", not "reported nearby".
+            "own_farm_only": farm_id is not None and g["farms"] == {farm_id},
             "last_seen": g["last_seen"],
             "window_days": OUTBREAK_WINDOW_DAYS,
             **kb,
@@ -171,7 +173,7 @@ def _seasonal(season: str, existing: set[str]) -> list[dict]:
     return out
 
 
-def farmer_alerts(region: str | None, season: str | None = None) -> dict:
+def farmer_alerts(region: str | None, season: str | None = None, farm_id: str | None = None) -> dict:
     now = datetime.now(timezone.utc)
     season = season or infer_season()
     admin = [
@@ -179,7 +181,7 @@ def farmer_alerts(region: str | None, season: str | None = None) -> dict:
         for a in list_admin_alerts()
         if a["region"] in (None, "", region)
     ]
-    outbreaks = _outbreaks(region, now) if region else []
+    outbreaks = _outbreaks(region, now, farm_id) if region else []
     seasonal = _seasonal(season, {o["condition"] for o in outbreaks})
     alerts = sorted(admin + outbreaks, key=lambda a: (_SEVERITY_RANK.get(a["severity"], 3), -a.get("cases", 0)))
     return {

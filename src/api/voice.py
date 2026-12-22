@@ -12,6 +12,7 @@ without it the answer is the best matching passage of the offline knowledge base
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import os
@@ -30,6 +31,7 @@ VOICES = {
 _RATE = {"hi": "-6%", "en": "-4%"}
 TTS_CACHE_DIR = PROJECT_ROOT / "results" / "tts_cache"
 MAX_TTS_CHARS = 1500
+TTS_TIMEOUT_S = float(os.environ.get("TTS_TIMEOUT_S", "12"))
 _DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 # Doses must never come from a free-form answer (same rule as the advisory validator).
 _DOSE_RE = re.compile(r"\b\d+(?:\.\d+)?\s*(?:mg|ml|g|kg|l)\s*(?:/|per)\s*(?:kg|l|litre|liter|acre|ha)\b", re.I)
@@ -85,10 +87,15 @@ async def synthesize(text: str, lang: str | None = None, communicate_cls=None) -
 
         communicate_cls = edge_tts.Communicate
     audio = bytearray()
-    try:
+
+    async def _collect():
         async for chunk in communicate_cls(text, VOICES[lang], rate=_RATE[lang]).stream():
             if chunk.get("type") == "audio":
                 audio.extend(chunk["data"])
+
+    try:
+        # The speech service sometimes stalls; a stuck request would freeze the assistant.
+        await asyncio.wait_for(_collect(), TTS_TIMEOUT_S)
     except Exception as e:  # noqa: BLE001 - network / service failure -> browser voice fallback
         raise RuntimeError(f"Voice service failed: {type(e).__name__}") from e
     if not audio:
@@ -122,7 +129,18 @@ def _kb_body(text: str) -> str:
     return " ".join(parts).strip()
 
 
-def _ask_llm(question: str, docs: list[dict], context: dict | None) -> str:
+def _kb_parts(doc: dict) -> list[str]:
+    """Same KB answer as sentences from the offline advisory DB, whose sentences have hand-written
+    Hindi in the web app — so a Hindi answer is possible even without machine translation."""
+    from src.zone1_edge.knowledge.local_advisory import _load_db
+
+    entry = _load_db().get(doc.get("condition") or "")
+    if not entry:
+        return []
+    return [x for x in (entry.get("description"), entry.get("immediate_action"), entry.get("preventive_action")) if x]
+
+
+def _ask_llm(question: str, docs: list[dict], context: dict | None, answer_lang: str = "en") -> str:
     from google import genai
 
     ctx = ""
@@ -134,12 +152,16 @@ def _ask_llm(question: str, docs: list[dict], context: dict | None) -> str:
         "You are a careful agricultural extension assistant for small Indian farmers.\n"
         f"{ctx}Knowledge base excerpts:\n{snippets}\n\n"
         f"Farmer's question (may be in Hindi or English): {question}\n\n"
-        "Answer in 2-4 short, simple ENGLISH sentences that will be read aloud. No markdown, no lists, "
+        + ("Answer in 2-4 short, simple sentences in HINDI (Devanagari script), as spoken in rural India, "
+           if answer_lang == "hi" else "Answer in 2-4 short, simple ENGLISH sentences ")
+        + "that will be read aloud. No markdown, no lists, "
         "no chemical doses or quantities, no citations in brackets. If unsure or if it is an emergency, "
         "tell them to contact their local KVK, agriculture officer or veterinarian."
     )
+    from src.zone2_cloud.gemini.gemini_client import generate_content
+
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    resp = client.models.generate_content(model=os.environ.get("GEMINI_MODEL", "gemini-2.5-flash-lite"), contents=prompt)
+    resp = generate_content(client, prompt)
     return (resp.text or "").strip()
 
 
@@ -158,10 +180,16 @@ def answer_question(question: str, lang: str = "en", context: dict | None = None
         logger.warning("Retrieval failed for assistant question: %s", e)
         docs = []
 
+    # Hindi: the LLM answers in English and IndicTrans2 translates. If the translator isn't
+    # available, ask the LLM to answer in Hindi directly rather than leave the farmer with English.
+    translator_ready = translate is not None or (lang == "hi" and translation.enabled() and translation._load())
+    native_hi = lang == "hi" and not translator_ready
+
     answer, backend = "", "knowledge_base"
     if llm is not None or _gemini_ready():
         try:
-            answer = (llm or _ask_llm)(question, docs, context)
+            fn = llm or _ask_llm
+            answer = fn(question, docs, context, answer_lang="hi") if native_hi else fn(question, docs, context)
             backend = "gemini"
         except Exception as e:  # noqa: BLE001 - fall back to the knowledge base
             logger.warning("Assistant LLM failed (%s); using knowledge base.", type(e).__name__)
@@ -182,8 +210,13 @@ def answer_question(question: str, lang: str = "en", context: dict | None = None
         "sources": [d.get("doc_id") for d in docs if d.get("doc_id")],
         "translated": False,
     }
-    if lang == "hi":
-        out = (translate or translation.translate_many)([answer])
+    if detect_lang(answer) == "hi":  # LLM answered in Hindi directly
+        result["lang"] = "hi"
+    elif lang == "hi":
+        out = (translate or translation.translate_many)([answer]) if translator_ready else None
         if out:
             result.update(answer=out[0], lang="hi", translated=True, answer_en=answer)
+        elif backend == "knowledge_base" and docs:
+            # The web app swaps these for its hand-written Hindi when every sentence is known.
+            result["answer_parts"] = _kb_parts(docs[0])
     return result
