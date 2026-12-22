@@ -24,20 +24,26 @@ with patch.dict('sys.modules', {'streamlit': mock_st}):
     from src.zone3_memory.db import farm_memory
 
 
+# streamlit_app is imported inside patch.dict(sys.modules), which drops it from sys.modules again,
+# so string targets like 'src.app.streamlit_app.retriever' would patch a fresh re-import.
+# Patch the objects the imported function really uses instead.
+_APP = process_pipeline_result.__globals__
+
+
 @pytest.fixture(autouse=True)
-def setup_db(tmp_path):
-    # Use a temporary DB for tests
+def setup_db(tmp_path, monkeypatch):
+    # Use a temporary DB for tests (monkeypatch restores the real path afterwards)
     db_path = tmp_path / "test_memory.db"
-    farm_memory.DEFAULT_DB_PATH = db_path
+    monkeypatch.setattr(farm_memory, "DEFAULT_DB_PATH", db_path)
     farm_memory.init_db(str(db_path))
     yield
     # Cleanup happens automatically with tmp_path
 
 
-@patch('src.app.streamlit_app.gemini_client.call_gemini')
-@patch('src.app.streamlit_app.retriever.retrieve')
-@patch('src.app.streamlit_app.st')
-def test_process_pipeline_result_local(mock_st, mock_retrieve, mock_call_gemini):
+@patch.object(_APP["advisory_service"].gemini_client, "call_gemini")
+@patch.object(_APP["retriever"], "retrieve")
+@patch.dict(_APP, {"st": MagicMock()})
+def test_process_pipeline_result_local(mock_retrieve, mock_call_gemini):
     # 1. Setup a local-routed pipeline result (High Confidence)
     result = {
         "image_output": {"domain": "crop"},
@@ -69,10 +75,10 @@ def test_process_pipeline_result_local(mock_st, mock_retrieve, mock_call_gemini)
     assert "copper fungicide" in history
 
 
-@patch('src.app.streamlit_app.gemini_client.call_gemini')
-@patch('src.app.streamlit_app.retriever.retrieve')
-@patch('src.app.streamlit_app.st')
-def test_process_pipeline_result_cloud(mock_st, mock_retrieve, mock_call_gemini):
+@patch.object(_APP["advisory_service"].gemini_client, "call_gemini")
+@patch.object(_APP["retriever"], "retrieve")
+@patch.dict(_APP, {"st": MagicMock()})
+def test_process_pipeline_result_cloud(mock_retrieve, mock_call_gemini):
     # 1. Setup a cloud-routed pipeline result (Low Confidence / Anomaly)
     result = {
         "image_output": {"domain": "livestock"},

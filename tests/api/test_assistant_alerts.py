@@ -67,6 +67,9 @@ def test_single_farm_repeats_are_low_severity(client):
     body = client.get("/api/v1/alerts", headers=auth("F1")).json()
     [a] = body["alerts"]
     assert a["severity"] == "low" and a["farms"] == 1
+    assert a["own_farm_only"] is True
+    other = client.get("/api/v1/alerts", headers=auth("F2")).json()["alerts"][0]
+    assert other["own_farm_only"] is False
 
 
 def test_seasonal_watchlist_always_present(client):
@@ -187,3 +190,68 @@ def test_ask_endpoint(client, monkeypatch):
 def test_meta_and_voice_status(client):
     assert "neural_voice" in client.get("/api/v1/meta").json()
     assert set(client.get("/api/v1/voice/status").json()) >= {"tts", "voices", "llm"}
+
+
+# --- cloud advisor failure: keep the vision model's guess -------------------
+
+def _run_cloud(monkeypatch, tmp_path, cloud_result):
+    import src.zone1_edge.pipeline as pipeline
+    import src.zone2_cloud.advisory_service as advisory_service
+    import src.zone2_cloud.rag.retriever as retriever
+    from src.api import config, diagnosis_service
+
+    import dataclasses
+
+    # settings is a frozen dataclass: give diagnosis_service a patched copy (restored after the test).
+    monkeypatch.setattr(diagnosis_service, "settings", dataclasses.replace(config.settings, upload_dir=tmp_path / "uploads"))
+    gate = {"route": "cloud", "prediction": "Potato___Late_blight", "visual_confidence": 0.41, "final_confidence": 0.41}
+    monkeypatch.setattr(pipeline, "run_zone1_pipeline", lambda *a, **k: {
+        "gate": gate, "image_output": {"domain": "crop"}, "context": {"season": "rabi", "region": "Punjab"}})
+    monkeypatch.setattr(pipeline, "build_cloud_payload_stub", lambda r: {})
+    monkeypatch.setattr(retriever, "retrieve", lambda q, k=3: "")
+    monkeypatch.setattr(advisory_service, "generate_advisory", lambda p: cloud_result)
+    img = tmp_path / "leaf.jpg"
+    img.write_bytes(b"x")
+    events = list(diagnosis_service.run("F1", str(img), ".jpg", "crop", "", None, "Punjab", None))
+    return next(e["data"] for e in events if e["type"] == "result")
+
+
+def test_cloud_failure_keeps_vision_guess_and_offline_advice(client, monkeypatch, tmp_path):
+    from src.zone2_cloud.advisory_service import SAFE_FALLBACK
+
+    d = _run_cloud(monkeypatch, tmp_path, dict(SAFE_FALLBACK))
+    assert d["condition"] == "Potato Late blight" and d["certainty"] == "possible"
+    assert d["cloud_fallback"] is True
+    assert not d["summary"].startswith("Error")
+    assert d["kb_advice"] and d["kb_advice"]["actions"]
+
+
+def test_cloud_success_is_untouched(client, monkeypatch, tmp_path):
+    ok = {"diagnosis": {"condition": "Potato late blight", "certainty": "confirmed"},
+          "advisory": {"summary": "Cloud says remove plants.", "actions": ["Remove plants."], "warning": ""}}
+    d = _run_cloud(monkeypatch, tmp_path, ok)
+    assert d["certainty"] == "confirmed" and d["summary"] == "Cloud says remove plants."
+    assert d["cloud_fallback"] is False and d["kb_advice"]  # offline advice still attached for Hindi
+
+
+def test_hindi_without_translator_asks_llm_for_hindi(monkeypatch):
+    from src.api import translation
+
+    monkeypatch.setattr(translation, "_load", lambda: False)
+    seen = {}
+
+    def llm(q, docs, ctx, answer_lang="en"):
+        seen["lang"] = answer_lang
+        return "पशु को झुंड से अलग रखें।"
+
+    out = voice.answer_question("पशु का कैसे ध्यान रखें", "hi", llm=llm, retrieve=lambda q, k: DOCS)
+    assert seen["lang"] == "hi" and out["lang"] == "hi" and out["backend"] == "gemini"
+
+
+def test_hindi_kb_answer_returns_parts_for_offline_hindi(monkeypatch):
+    from src.api import translation
+
+    monkeypatch.setattr(translation, "_load", lambda: False)
+    docs = [{"doc_id": "KB-lumpy_skin_disease", "condition": "lumpy_skin_disease", "text": DOCS[0]["text"]}]
+    out = voice.answer_question("पशु का कैसे ध्यान रखें", "hi", retrieve=lambda q, k: docs)
+    assert out["lang"] == "en" and out["answer_parts"] and len(out["answer_parts"]) >= 2
