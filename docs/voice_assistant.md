@@ -8,8 +8,9 @@ outbreaks near the farmer, notices from the agriculture office, and seasonal pre
 
 | Step | Assistant does | Farmer can answer by |
 |---|---|---|
-| 1. Greeting | Greets by name and date; reads today's weather (Open-Meteo) and the most important nearby alert with one precaution. If there's no alert, it says so and names a disease to watch this season. | — |
-| 2. Language | Asks "Hindi or English?" in **both** languages | voice, tap (हिंदी / English), typing |
+| 1. Namaste | Says "Namaste {name}" in Hindi and English | — |
+| 2. Language | Asks "Hindi or English?" in **both** languages, then switches the whole app to the farmer's choice | voice, tap (हिंदी / English), typing |
+| 2b. Today | In the chosen language: date, current season and location, today's weather plus one farming tip, the most important nearby alert with a precaution (or "no outbreaks" plus a seasonal watch) | — |
 | 3. Task | "Crop or livestock?" | voice ("गाय", "फ़सल", "tomato"…), tap, typing |
 | 4. Photo | Asks for a photo (camera opens on phones) | camera / file upload |
 | 5. Sensor (livestock only) | Temperature (°C or °F, digits or Hindi words), activity, feed intake | voice, tap (सामान्य / कम / बहुत कम), typing, "skip" |
@@ -18,7 +19,7 @@ outbreaks near the farmer, notices from the agriculture office, and seasonal pre
 | 8. Result | Speaks condition, confidence, whether it ran offline or in the cloud, summary, top actions and any expert warning. Shows a result card that links to the full report. | — |
 | 9. Follow-up | "Any questions?" Answers come from the online advisor (Gemini, if configured) or from the offline knowledge base. | voice or typing; "no" ends |
 
-A rejected photo (blurry/dark) loops back to step 4. **Start over**, **mute**, and **stop speaking** are always
+A rejected photo (blurry/dark) loops back to step 4. **Start over**, **mute** and **Skip** (stop talking until the next question; the text stays on screen) are always
 available, and so are typing and the tap choices. If the browser can't hear the farmer ("didn't catch that", no
 microphone, or permission denied), the assistant asks them to tap or type instead.
 

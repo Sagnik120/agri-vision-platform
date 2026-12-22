@@ -2,135 +2,145 @@
 
 <div align="center">
   <img src="https://img.shields.io/badge/SIH-2026-blue?style=for-the-badge" alt="SIH 2026" />
-  <img src="https://img.shields.io/badge/Python-3.14-green?style=for-the-badge&logo=python" alt="Python" />
-  <img src="https://img.shields.io/badge/PyTorch-Edge_AI-EE4C2C?style=for-the-badge&logo=pytorch" alt="PyTorch" />
-  <img src="https://img.shields.io/badge/Next.js-Web_App-000000?style=for-the-badge&logo=nextdotjs" alt="Next.js" />
+  <img src="https://img.shields.io/badge/tests-229%20passing-brightgreen?style=for-the-badge" alt="tests" />
+  <img src="https://img.shields.io/badge/ONNX%20INT8-1.3%20ms%2Fimg%20CPU-EE4C2C?style=for-the-badge" alt="ONNX" />
   <img src="https://img.shields.io/badge/FastAPI-API-009688?style=for-the-badge&logo=fastapi" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/Gemini-Pro_Vision-8E75B2?style=for-the-badge&logo=google" alt="Gemini" />
+  <img src="https://img.shields.io/badge/Next.js-Web_App-000000?style=for-the-badge&logo=nextdotjs" alt="Next.js" />
 </div>
 
-<br>
+> **One photo → a crop or livestock diagnosis in Hindi, offline when the model is sure, grounded cloud advice when it is not, and an honest "we are not sure, see your KVK" instead of a confident wrong answer.**
 
-**A multimodal, offline-first agricultural assistant providing specialist-grade crop disease identification and livestock health monitoring for rural farmers.**
+Rural farmers lose crops and animals because agronomists and vets are far away, connectivity is poor, and most apps are English-only and handle a single domain. Agri-Vision is one bilingual, voice-first app for both crops and livestock. Its design goal is **calibrated trust**: it answers only when it has earned the right to.
 
----
-
-## 🎯 Problem Statement
-In rural agricultural regions, farmers face a critical fragmentation problem. They lack easy, unified access to both veterinary specialists for their livestock and agronomists for their crops. Existing digital solutions are highly fragmented (requiring separate apps for different domains), depend heavily on high-speed internet, and are often built entirely in English—alienating marginal farmers with lower literacy levels.
-
-## 🔬 Analysis & Approach
-We analyzed the target demographic (rural small-holding farmers) and identified three critical barriers to adoption:
-1. **Connectivity:** Network conditions are poor; a cloud-only app will fail when needed most.
-2. **Literacy & Language:** Text-heavy English interfaces exclude the majority of our users.
-3. **App Fatigue:** Farmers will not download and manage multiple different apps for different farm problems.
-
-## 💡 Proposed Solution
-We built a **Single Unified Application** that solves all three problems:
-- **One Farm, One App:** A unified interface for both Crop and Livestock health. After an image quality check, a domain router detects whether the photo shows a crop or an animal, and a learned Mixture-of-Experts (MoE) gate sends it to fine-tuned specialists (two per domain: row crops / perennial crops; lumpy skin disease / foot-and-mouth disease).
-- **Offline-First:** The platform relies on lightweight fine-tuned MobileNetV3 experts (ONNX) running directly on the edge device. If the AI is highly confident, it provides an instant offline diagnosis without ever needing internet access.
-- **Bilingual & Simple:** The entire UI is fully translated (English / Hindi) with a photo-first flow. The farmer's typed symptom description is fused with the visual evidence (and simulated livestock sensor readings) to make a more accurate diagnosis.
-- **Kisan Mitra voice assistant:** The farmer's home screen greets them by name, reads today's weather and any disease alerts nearby, asks "Hindi or English?", then guides the whole check by voice. It asks for crop or livestock, a photo, livestock sensor readings and symptoms, runs the diagnosis, and speaks the result. It also answers follow-up questions. Free speech stack: browser speech recognition plus Edge neural voices (`hi-IN-SwaraNeural`), with typing and tap fallbacks and a one-tap classic view. It is online-only by design. See [docs/voice_assistant.md](docs/voice_assistant.md).
-- **Regional disease alerts:** Outbreaks reported by nearby farms (anonymous), notices published by the agriculture office from the admin portal, and seasonal watchlists. Each one comes with precautions from the verified offline knowledge base.
-- **Cloud Escalation (RAG + fine-tuned Qwen, Gemini fallback):** If the edge models are uncertain, the case is safety-critical, or the evidence conflicts, the system escalates to the cloud. Retrieval-Augmented Generation (RAG) fetches citation-tagged documents from a verified agricultural knowledge base; a LoRA-fine-tuned Qwen2.5 model writes the structured advisory using that knowledge plus the farm's own history, region, season and weather. Google Gemini is the fallback if the Qwen service is unavailable. Every advisory is checked by a validator (schema, no drug dosages, citations must exist).
+📐 [DESIGN.md](DESIGN.md) (decisions, trade-offs, limitations) · 🔐 [SECURITY.md](SECURITY.md) · 📊 [eval/](eval/README.md) · ⏱️ [bench/](bench/README.md) · 🎙️ [Voice assistant](docs/voice_assistant.md) · OpenAPI: `http://localhost:8000/docs`
 
 ---
 
-## 🏗️ Proposed Architecture
+## Architecture: edge first, cloud when needed, safe when both fail
 
-![Architecture Diagram](architecture_diagram.png)
+```mermaid
+flowchart LR
+  P([📷 Photo + symptoms<br/>+ sensors]) --> Q{Quality gate}
+  Q -- blurry / dark / corrupt --> RT([🔁 Retake])
+  Q --> R[Domain router<br/>CLIP]
+  R -- not crop/animal --> RT
+  R --> E[MoE experts<br/>MobileNetV3 · ONNX INT8]
+  E --> U[Uncertainty<br/>calibrated softmax · kNN coverage · conformal set]
+  U --> G{Confidence &<br/>safety gate}
+  G -- confident · known · not notifiable --> OFF([✅ Offline advice<br/>verified KB · Hindi])
+  G -- unsure · unseen crop · notifiable · conflict --> CL
+  subgraph CL[☁️ Cloud advisor]
+    direction TB
+    I[PII + injection<br/>sanitiser] --> RAG[RAG · FAISS/BM25<br/>abstains if KB has nothing]
+    RAG --> LLM[QLoRA Qwen2.5 → Gemini<br/>timeout · retry · circuit breaker]
+    LLM --> OG[Output guardrails<br/>citations · no doses · vet for FMD/LSD]
+  end
+  CL --> ADV([📋 Grounded advice + citations])
+  CL -. offline / breaker open .-> FB([Offline fallback:<br/>vision guess + KB, or<br/>'not sure → KVK' if OOD])
+  ADV --> MEM[(SQLite farm memory<br/>citable history)]
+  OFF --> MEM
+```
 
-*Our 3-Zone Architecture ensures rapid response times while maintaining fallback capabilities for complex anomalies.*
-
-1. **Zone 1 (Edge AI):** Image quality check, crop/livestock domain router, learned MoE gate with fine-tuned MobileNetV3 experts, multimodal fusion (text and sensor evidence), the confidence and safety gate, and the offline advisory with season/region guidance. Runs entirely on the local device.
-2. **Zone 2 (Cloud Assist):** Triggered when Zone 1 is not confident enough (below 75%), the case is safety-critical, or evidence conflicts. Personal data is stripped, then RAG, the fine-tuned Qwen advisor (Gemini as fallback) and a citation validator produce the advisory.
-3. **Zone 3 (Private Farm Memory):** A local SQLite database that acts as a continuous health record. Past cases are passed to the cloud advisor as citable history so advice reflects trends season-over-season. Records stay private to each farm.
+**Zone 1, edge (offline):** quality gate, domain router, mixture-of-experts (MoE) vision experts, uncertainty, fusion of photo, symptom text and sensor readings, and the confidence/safety gate, with offline advice in Hindi.
+**Zone 2, cloud (optional):** RAG plus a fine-tuned Qwen2.5 (Gemini fallback), wrapped in input and output guardrails.
+**Zone 3, memory:** private per-farm SQLite history that the advisor cites as `[H<id>]`.
 
 ---
 
-## 🚀 Technologies & Libraries Used
-- **Web app:** [Next.js 16](https://nextjs.org/) + React 19 + Tailwind (`frontend/`). It's bilingual English/Hindi, with Devanagari fonts and digits, and covers farmer and admin portals.
-- **API:** [FastAPI](https://fastapi.tiangolo.com/) (`src/api/`), which streams live pipeline progress (NDJSON).
-- **Computer Vision:** [PyTorch](https://pytorch.org/) & [Hugging Face Transformers](https://huggingface.co/) (fine-tuned MobileNetV3 experts, ONNX)
-- **Cloud LLM & RAG:** fine-tuned Qwen2.5 (Ollama) / [Google Gemini](https://deepmind.google/technologies/gemini/) fallback, FAISS + `sentence-transformers` (lexical fallback)
-- **Hindi:** IndicTrans2 (AI4Bharat) for advice translation, [edge-tts](https://github.com/rany2/edge-tts) neural voices, and the browser Web Speech API for speech input
-- **Weather:** [Open-Meteo](https://open-meteo.com/) (free, no key)
-- **Database:** Local SQLite (zero-configuration edge storage)
+## Evidence (real runs, reproducible commands)
 
-> The legacy Streamlit shell (`src/app/streamlit_app.py`) is kept for reference only. The Next.js app is the product UI.
+| What | Result | Reproduce |
+|---|---|---|
+| **MoE experts** (fine-tuned MobileNetV3, GPU runs) | crop accuracy **0.773 → 0.945** after switching from top-1 routing to running both experts; livestock **0.836 → 0.895**; lumpy-skin cases missed as "healthy" 34 → 6 | [evaluation_results.md](docs/system/evaluation_results.md) |
+| **Edge inference** (CPU, batch 1) | PyTorch 17.8 ms → ONNX FP32 2.6 ms → **ONNX INT8 1.32 ms (13.5×)**, accuracy 0.926 → 0.930, **9.2 → 2.7 MB** | `python bench/onnx_bench.py` |
+| **Model reuse fix** | per-request model reload removed: **832 → 14 ms (59×)** | `python bench/expert_reuse_bench.py` |
+| **OOD safety** (960 public images) | unseen-crop photos answered offline **42.5% → 12.5%**; food photos **2% → 0%** | `python eval/cv_eval.py` |
+| **Quality gate** (held-out split) | under-exposure caught **68% → 100%**, motion blur **11% → 51%**, clean photos rejected 1.05% | `python eval/quality_eval.py` |
+| **RAG** | recall@3 0.95 (BM25) / 1.0 (FAISS); refuses **96.7% / 100%** of unanswerable questions with 0 false refusals *(in-sample thresholds)* | `python eval/rag_abstention_eval.py` |
+| **Guardrails red-team** | injection (EN/HI/Hinglish), dosage, PII, fake-citation cases: **100% blocked, 0% false positives** (first run: 86.7% on injection) | `python eval/guardrail_eval.py` |
+| **API under load** (1 worker, real models) | diagnose **28 RPS, p50 138 ms, p99 204 ms, 0% errors**; 4× spike: p50 624 ms, still 0% errors | `python bench/api_load.py` |
+
+Full tables, failure examples and caveats are in [DESIGN.md](DESIGN.md). PlantVillage is a lab dataset, so field accuracy will be lower. That gap is our top open item.
+
+### What happens when things break
+
+| Situation | What the farmer gets |
+|---|---|
+| Blurry, dark or corrupt photo | Asked to retake, with the reason (no diagnosis on a bad input) |
+| Not a plant or animal | "This doesn't look like a crop or livestock photo" |
+| Crop the model never learned | Escalated to the cloud; never a confident offline guess |
+| FMD / lumpy skin / bird flu suspected | Always escalated and told to contact the vet (notifiable) |
+| No internet | Offline answer if confident; otherwise the photo model's best guess labelled "possible" plus verified KB advice |
+| No internet **and** unfamiliar image | "We are not sure and will not guess", retake or visit the KVK |
+| Cloud flaky for minutes | Circuit breaker: instant offline answers instead of a 25 s timeout on every request |
+| LLM invents a citation or a dose | The citation is removed; the dose is replaced with "ask your vet / read the label" |
+| Question outside the knowledge base | "Insufficient evidence, consult your KVK", never an improvised answer |
 
 ---
 
-## 📂 Project Structure
+## Features
+- **One app, two domains:** crop and livestock, routed automatically from the photo.
+- **Kisan Mitra voice assistant (Hindi/English):** guides the whole check by voice and answers follow-ups. Uses free browser speech recognition and Edge neural voices. [Details](docs/voice_assistant.md)
+- **Regional disease alerts:** anonymous outbreak clusters from nearby farms, broadcasts from the agriculture office, and seasonal watchlists.
+- **"Could also be…":** conformal prediction sets show the farmer the plausible alternatives, not just a single top-1 label.
+- **Admin portal:** analytics, outbreak map data, CSV export, region broadcasts.
+- **Security:** PIN brute-force lockout, salted PBKDF2 PINs, upload magic-byte checks, rate limits, a production secret guard, and one consistent error schema. See [SECURITY.md](SECURITY.md).
 
+## Tech
+FastAPI · PyTorch / ONNX Runtime (INT8) · timm MobileNetV3 experts · CLIP (router + coverage gate) · FAISS + MiniLM / BM25 · QLoRA Qwen2.5-1.5B (Ollama/GGUF) with Gemini fallback · IndicTrans2 · edge-tts · SQLite · Next.js 16 + React 19 · Docker · GitHub Actions
+
+---
+
+## Quickstart
+
+```bash
+# Option A: Docker (API + web)
+cp .env.example .env && docker compose up --build        # web :3000 · API docs :8000/docs
+
+# Option B: local
+make setup            # venv + pnpm install + .env
+make api              # http://localhost:8000/docs
+make web              # http://localhost:3000
+make test             # 229 tests, offline, no paid APIs
+```
+
+Defaults are free and offline-safe: `GEMINI_ENABLED=false` uses a mock cloud advisor, and the vision models fall back to public Hugging Face checkpoints when the fine-tuned ONNX experts are not in `models_cache/`.
+
+**Evaluations and benchmarks**
+```bash
+pip install -r requirements-eval.txt
+make eval-data        # public PlantVillage test split + Food-101 (~170 MB)
+python -m training.build_ood_bank && python -m training.calibrate_conformal   # calibrate on the TRAIN split
+make eval             # -> eval/results/
+make bench            # -> bench/results/
+```
+
+**Public demo:** `./demo.sh` starts Ollama (Qwen) + API + web behind Cloudflare quick tunnels (HTTPS, so the mic works).
+
+### Try it
+1. Sign up as a farmer (the demo OTP shows on screen) and set your **state** in Settings.
+2. On the **Dashboard**, tap **Start talking**. Kisan Mitra greets you, reads the weather and alerts, and walks you through a check.
+3. Upload a leaf photo; then upload a photo of food. The second one is refused, not diagnosed.
+4. As **admin** (`/admin`, set `ADMIN_PASSWORD`), publish a region alert; it appears for farmers in that state.
+
+---
+
+## Project structure
 ```text
 agri-vision-platform/
-├── frontend/                    # Next.js web app (farmer + admin portals)
-│   └── src/
-│       ├── app/                 # Routes: /dashboard /diagnose /alerts /history /settings /admin/*
-│       ├── features/voice/      # Kisan Mitra voice assistant (speech.ts, voice-assistant.tsx)
-│       ├── features/alerts/     # Regional alerts page + dashboard panel
-│       ├── features/…           # dashboard, diagnosis, history, admin, auth
-│       └── core/                # API client, types, i18n (en.ts / hi.ts / content-hi.ts)
 ├── src/
-│   ├── api/                     # FastAPI: auth, farm, diagnoses, assistant (voice/alerts), admin
-│   │   ├── voice.py             # edge-tts speech + follow-up Q&A (KB / Gemini)
-│   │   ├── alerts.py            # outbreak clustering, admin broadcasts, seasonal watch
-│   │   └── translation.py       # IndicTrans2 English -> Hindi
-│   ├── zone1_edge/              # 🟢 OFFLINE: quality check, router, MoE experts, fusion, gate
-│   ├── zone2_cloud/             # ☁️ CLOUD: RAG, Qwen / Gemini advisory, validator, weather
-│   └── zone3_memory/            # 📖 SQLite farm memory (schema.sql incl. region_alerts)
-├── tests/                       # pytest (zone1, zone2, zone3, api)
-├── docs/                        # Architecture, voice assistant, deployment, audits
-├── demo.sh                      # One-command public demo (Ollama + API + web + Cloudflare tunnels)
-└── instructions/contract.md     # Frozen JSON data contract between zones
+│   ├── api/                 # FastAPI: auth, diagnoses (NDJSON stream), assistant, alerts, admin
+│   │   └── hardening.py     # rate limits, upload validation, client IP
+│   ├── zone1_edge/          # 🟢 offline: quality, router, MoE experts, uncertainty, coverage gate, fusion, gate
+│   ├── zone2_cloud/         # ☁️ RAG, Qwen/Gemini, guardrails.py, resilience.py (retry + circuit breaker)
+│   └── zone3_memory/        # 📖 SQLite farm memory, salted PIN hashing
+├── eval/                    # CV/OOD, quality, RAG, abstention, guardrail red-team evals + results/
+├── bench/                   # ONNX vs PyTorch, model reuse, API load test + results/
+├── training/                # expert fine-tuning, MoE gate, QLoRA, OOD bank, conformal calibration
+├── frontend/                # Next.js farmer + admin portals (Hindi/English)
+├── tests/                   # pytest: zone1, zone2, zone3, api
+├── DESIGN.md · SECURITY.md · docker-compose.yml · Makefile · .github/workflows/ci.yml
 ```
 
----
-
-## ⚙️ Setup & Run
-
-### 1. Backend (Python 3.11+)
-```bash
-git clone https://github.com/Sagnik120/agri-vision-platform.git
-cd agri-vision-platform
-bash setup/setup_venv.sh          # or: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-source .venv/bin/activate
-cp .env.example .env              # GEMINI_ENABLED=false keeps everything free (mock cloud advisor)
-
-# Optional: real vision models (otherwise AGRIVISION_EXPERT_MODE=mock works for demos)
-python setup/download_crop_model.py
-python setup/download_livestock_model.py
-
-uvicorn src.api.main:app --reload --port 8000     # API docs: http://localhost:8000/docs
-```
-
-### 2. Web app (Node 20+, pnpm)
-```bash
-cd frontend
-pnpm install
-pnpm dev                                          # http://localhost:3000
-```
-The web app finds the API on port 8000 of the same host. Set `NEXT_PUBLIC_API_URL` to override it.
-
-### 3. Public demo (one command)
-```bash
-./demo.sh        # Ollama (Qwen) + API + web, shared over two Cloudflare quick tunnels (HTTPS, so the mic works)
-```
-
-### 4. What to try
-1. Sign up as a farmer (the demo OTP shows on screen) and set your **state** in Settings.
-2. On the **Dashboard**, tap **Start talking**. Kisan Mitra greets you, reads the weather and alerts, asks for a language, and walks you through a check. Answer by voice, by tapping, or by typing.
-3. Tap **Use without assistant** to switch to the classic dashboard. The **New check** page still works fully offline.
-4. Open **Alerts**. As **admin** (`/admin`, default `admin` / `agrivision-admin`), publish a region alert under **Alerts**, and it appears for farmers in that state.
-
-### 5. Tests
-```bash
-pytest tests/api -q          # voice assistant + alerts (no network, no LLM cost)
-pytest -q                    # full suite (some zone1 tests need the vision models / OpenCV)
-cd frontend && pnpm lint && pnpm build
-```
-
----
-
-## 🌟 Key Impact
-By bringing specialist-grade diagnostics directly to low-end smartphones without requiring internet access or English fluency, this platform fundamentally democratizes agricultural extension services. It reduces livestock mortality, limits crop yield loss, and empowers marginal farmers to build a continuous, private health record of their entire farm.
+## Impact
+Specialist-grade triage on a low-end phone, in Hindi, without needing internet when the model is sure, and with honest escalation when it is not. Farmers lose fewer animals and less yield, and build a private health record of their farm over seasons.
