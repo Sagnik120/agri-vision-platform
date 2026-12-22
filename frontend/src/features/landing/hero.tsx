@@ -116,7 +116,7 @@ function DemoCard() {
         transition={{ delay: 1.3, duration: 0.7, ease: EASE }}
         className="absolute top-16 -left-10 hidden animate-float rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink-2 shadow-[var(--shadow-soft)] sm:flex sm:items-center sm:gap-2"
       >
-        <Cpu className="size-4 text-leaf" /> ViT · MobileNetV2
+        <Cpu className="size-4 text-leaf" /> MoE · MobileNetV3
       </motion.div>
       <motion.div
         initial={{ opacity: 0, x: 20 }}

@@ -22,6 +22,7 @@ export function SiteHeader() {
 
   const links = [
     { href: "#why", label: t("nav.why") },
+    { href: "#features", label: t("nav.features") },
     { href: "#how", label: t("nav.how") },
     { href: "#zones", label: t("nav.zones") },
   ];
