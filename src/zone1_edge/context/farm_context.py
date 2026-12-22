@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from datetime import date
 
-from src.zone1_edge import config
 
 INDIAN_REGIONS = [
     "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa",

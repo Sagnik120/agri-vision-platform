@@ -7,7 +7,6 @@ If both models are not cached locally, uses a mock fallback to prevent large dow
 """
 
 from __future__ import annotations
-import os
 import json
 import time
 
@@ -28,7 +27,6 @@ def _try_fastpitch_hifigan(text: str, out_wav_path: str) -> bool:
 def _try_hf_tts(text: str, out_wav_path: str) -> bool:
     """Fallback path — simpler HF pipeline call using local models_cache for any model."""
     try:
-        from transformers import pipeline
         from pathlib import Path
         import scipy.io.wavfile # type: ignore
         

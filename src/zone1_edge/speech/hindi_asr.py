@@ -9,7 +9,6 @@ preventing huge downloads on startup.
 from __future__ import annotations
 
 import json
-import os
 import time
 
 _MODEL = None
@@ -20,7 +19,6 @@ def _load_model():
         return _MODEL
     
     try:
-        from transformers import pipeline
         from pathlib import Path
         
         # Resolve the models_cache directory relative to this script
