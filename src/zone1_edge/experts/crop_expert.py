@@ -13,6 +13,8 @@ Usage:
 
 from __future__ import annotations
 
+import functools
+
 import json
 import sys
 
@@ -40,9 +42,15 @@ class CropExpert(BaseImageExpert):
     labels = CROP_MOCK_LABELS
 
 
+@functools.lru_cache(maxsize=4)
+def get_expert(mode: str | None = None) -> "CropExpert":
+    """One loaded model per process and mode. Constructing it per request reloaded the HF weights on
+    every diagnosis (measured: bench/expert_reuse_bench.py, ~830 ms -> see bench/RESULTS.md)."""
+    return CropExpert(mode=mode)
+
+
 def run(image_path: str, mode: str = None) -> dict:
-    expert = CropExpert(mode=mode)
-    return expert.predict(image_path)
+    return get_expert(mode or config.EXPERT_MODE).predict(image_path)
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ contract.md: extra debug keys appended at the END).
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 
@@ -158,5 +159,11 @@ def moe_enabled(domain: str, mode: str | None) -> bool:
     return MoEGate.available(domain) and sub_experts_available(domain)
 
 
+@functools.lru_cache(maxsize=8)
+def get_domain_expert(domain: str, mock: bool, routing: str | None) -> "MoEDomainExpert":
+    """ONNX InferenceSession creation is the expensive part; build it once per process, not per image."""
+    return MoEDomainExpert(domain, mock=mock, routing=routing)
+
+
 def run(domain: str, image_path: str, mode: str | None = None, routing: str | None = None) -> dict:
-    return MoEDomainExpert(domain, mock=((mode or config.EXPERT_MODE) == "mock"), routing=routing).predict(image_path)
+    return get_domain_expert(domain, (mode or config.EXPERT_MODE) == "mock", routing).predict(image_path)

@@ -18,6 +18,8 @@ Usage:
 
 from __future__ import annotations
 
+import functools
+
 import json
 import sys
 
@@ -34,11 +36,20 @@ LIVESTOCK_MOCK_LABELS = [
 ]
 
 
-# Mapping natural language prompts for zero-shot (CLIP) to expected database IDs
+# Zero-shot (CLIP) prompts -> DB IDs. Several prompts per disease, each describing a visible sign;
+# scores are averaged per disease. With one generic prompt each, a whole-cow photo of foot-and-mouth
+# disease (drool, mouth blisters) scored as lumpy skin disease. Used only while the fine-tuned
+# ONNX experts (models_cache/moe) are absent.
 LIVESTOCK_ZERO_SHOT_MAP = {
     "a photo of a cow with lumpy skin disease": "lumpy_skin_disease",
+    "a cow covered in many round raised skin nodules and lumps": "lumpy_skin_disease",
+    "close-up of cattle skin with firm circular bumps all over the body": "lumpy_skin_disease",
     "a photo of a cow with foot and mouth disease": "foot_and_mouth_disease",
-    "a photo of a completely healthy cow": "healthy"
+    "a cow drooling saliva with blisters and sores on its mouth and tongue": "foot_and_mouth_disease",
+    "close-up of a cow's hoof with blisters and sores between the claws": "foot_and_mouth_disease",
+    "ulcers and lesions on a cow's tongue, lips and gums": "foot_and_mouth_disease",
+    "a photo of a completely healthy cow": "healthy",
+    "a healthy cow with smooth clean skin standing in a field": "healthy",
 }
 
 
@@ -50,9 +61,15 @@ class LivestockExpert(BaseImageExpert):
     zero_shot_map = LIVESTOCK_ZERO_SHOT_MAP
 
 
+@functools.lru_cache(maxsize=4)
+def get_expert(mode: str | None = None) -> "LivestockExpert":
+    """One loaded model per process and mode. Constructing it per request reloaded the HF weights on
+    every diagnosis (measured: bench/expert_reuse_bench.py, ~830 ms -> see bench/RESULTS.md)."""
+    return LivestockExpert(mode=mode)
+
+
 def run(image_path: str, mode: str = None) -> dict:
-    expert = LivestockExpert(mode=mode)
-    return expert.predict(image_path)
+    return get_expert(mode or config.EXPERT_MODE).predict(image_path)
 
 
 if __name__ == "__main__":

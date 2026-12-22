@@ -157,7 +157,13 @@ class BaseImageExpert:
                 raw = self._hf_pipeline(img, candidate_labels=candidate_labels)
                 # Map the output strings back to DB IDs if map exists
                 if self.zero_shot_map:
-                    top_k = [[self.zero_shot_map[r["label"]], round(float(r["score"]), 4)] for r in raw]
+                    # Several prompts may describe one class: average them, then renormalise.
+                    agg: dict = {}
+                    for r in raw:
+                        agg.setdefault(self.zero_shot_map[r["label"]], []).append(float(r["score"]))
+                    mean = {k: sum(v) / len(v) for k, v in agg.items()}
+                    total = sum(mean.values()) or 1.0
+                    top_k = [[k, round(v / total, 4)] for k, v in mean.items()]
                 else:
                     top_k = [[r["label"], round(float(r["score"]), 4)] for r in raw]
             else:
