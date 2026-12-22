@@ -1,0 +1,8 @@
+{
+ "command": "python bench/expert_reuse_bench.py --n 10 --runs 3",
+ "model": "wambugu71/crop_leaf_diseases_vit (HF fallback crop expert)",
+ "machine": "Apple M5, CPU",
+ "before_per_request_construction": {"p50_ms": 832.5, "p95_ms": 962.5},
+ "after_cached_instance": {"p50_ms": 14.1, "p95_ms": 14.5},
+ "speedup_p50": 59.0
+}

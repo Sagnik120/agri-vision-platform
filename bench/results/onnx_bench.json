@@ -1,0 +1,43 @@
+{
+ "model": "linkanjarad/mobilenet_v2_1.0_224-plant-disease-identification",
+ "n_images_accuracy": 760,
+ "n_images_latency": 200,
+ "threads": 4,
+ "runs": 3,
+ "batch": 1,
+ "machine": "arm64 Darwin arm",
+ "torch": "2.14.1",
+ "onnxruntime": "1.31.0",
+ "results": {
+  "pytorch_fp32": {
+   "p50_ms": 17.83,
+   "p95_ms": 18.28,
+   "throughput_img_s": 55.9,
+   "accuracy": 0.9263,
+   "agreement_with_pytorch": 1.0,
+   "load_rss_mb": 42.7,
+   "model_mb": 9.09,
+   "speedup_vs_pytorch_p50": 1.0
+  },
+  "onnxruntime_fp32": {
+   "p50_ms": 2.62,
+   "p95_ms": 2.75,
+   "throughput_img_s": 380.1,
+   "accuracy": 0.9263,
+   "agreement_with_pytorch": 1.0,
+   "load_rss_mb": 0.5,
+   "model_mb": 9.23,
+   "speedup_vs_pytorch_p50": 6.81
+  },
+  "onnxruntime_int8": {
+   "p50_ms": 1.32,
+   "p95_ms": 1.36,
+   "throughput_img_s": 768.4,
+   "accuracy": 0.9303,
+   "agreement_with_pytorch": 0.9816,
+   "load_rss_mb": 3.3,
+   "model_mb": 2.72,
+   "speedup_vs_pytorch_p50": 13.51
+  }
+ }
+}

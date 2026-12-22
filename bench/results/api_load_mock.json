@@ -1,0 +1,64 @@
+{
+ "meta": {
+  "expert_mode": "mock",
+  "uvicorn_workers": 1,
+  "runs": 3,
+  "duration_s": 10.0,
+  "machine": "arm64 Darwin",
+  "advisory_backend": "mock (no network)"
+ },
+ "results": {
+  "health/steady": {
+   "users": 8,
+   "requests_per_run": [
+    28389,
+    27664,
+    27858
+   ],
+   "rps": 2785.3,
+   "p50_ms": 2.4,
+   "p95_ms": 5.6,
+   "p99_ms": 10.7,
+   "error_rate": 0.0
+  },
+  "health/spike": {
+   "users": 32,
+   "requests_per_run": [
+    5145,
+    6993,
+    7013
+   ],
+   "rps": 1393.2,
+   "p50_ms": 12.0,
+   "p95_ms": 73.5,
+   "p99_ms": 120.3,
+   "error_rate": 0.0
+  },
+  "diagnose/steady": {
+   "users": 8,
+   "requests_per_run": [
+    2239,
+    1943,
+    1691
+   ],
+   "rps": 193.4,
+   "p50_ms": 34.2,
+   "p95_ms": 87.8,
+   "p99_ms": 157.1,
+   "error_rate": 0.0
+  },
+  "diagnose/spike": {
+   "users": 32,
+   "requests_per_run": [
+    695,
+    691,
+    602
+   ],
+   "rps": 133.1,
+   "p50_ms": 185.7,
+   "p95_ms": 531.8,
+   "p99_ms": 1081.9,
+   "error_rate": 0.0
+  }
+ }
+}
