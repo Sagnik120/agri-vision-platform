@@ -52,10 +52,13 @@ Suggested agent prompt:
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schema" / "schema.sql"
-DEFAULT_DB_PATH = Path(__file__).resolve().parents[3] / "results" / "zone3" / "farm_memory.db"
+# AGRIVISION_DB_PATH lets Docker / load tests point at a volume or a throwaway file.
+DEFAULT_DB_PATH = Path(os.environ.get("AGRIVISION_DB_PATH") or
+                       Path(__file__).resolve().parents[3] / "results" / "zone3" / "farm_memory.db")
 
 
 def init_db(db_path: str = None) -> None:
@@ -113,7 +116,7 @@ def save_advisory(diagnosis_id: int, source: str, summary: str,
 
 def get_farm_history(farm_id: str, limit: int = 5) -> str:
     import sqlite3
-    from datetime import datetime
+    from datetime import datetime, timezone
     with sqlite3.connect(DEFAULT_DB_PATH) as conn:
         cursor = conn.cursor()
         cursor.execute('''
@@ -135,7 +138,7 @@ def get_farm_history(farm_id: str, limit: int = 5) -> str:
             created_at, condition, certainty, summary = row
             try:
                 dt = datetime.strptime(created_at, '%Y-%m-%d %H:%M:%S')
-                days_ago = (datetime.utcnow() - dt).days
+                days_ago = (datetime.now(timezone.utc).replace(tzinfo=None) - dt).days
                 time_str = f"{days_ago} days ago" if days_ago > 0 else "Today"
             except ValueError:
                 time_str = created_at
