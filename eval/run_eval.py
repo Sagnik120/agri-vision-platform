@@ -1,5 +1,4 @@
 import json
-import os
 from pathlib import Path
 import sys
 
@@ -7,11 +6,10 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.zone1_edge.pipeline import run_zone1_pipeline
-import cv2
-import numpy as np
 
 def run_eval():
-    gold_set_path = Path("eval/gold_set.json")
+    root = Path(__file__).resolve().parents[1]
+    gold_set_path = root / "eval" / "gold_set.json"
     with open(gold_set_path, "r") as f:
         cases = json.load(f)
 
@@ -21,7 +19,7 @@ def run_eval():
     for case in cases:
         print(f"Evaluating {case['id']}...")
         
-        img_path = case["image_path"]
+        img_path = str(root / case["image_path"])
         
         try:
             res = run_zone1_pipeline(
@@ -51,6 +49,7 @@ def run_eval():
     print("\n--- Evaluation Results ---")
     print(f"Total Cases: {results['total']}")
     print(f"Route Accuracy: {results['route_correct']}/{results['total']}")
+    print(f"Advisory-tier Accuracy: {results['tier_correct']}/{results['total']}")
     print(f"Schema valid: {results['schema_valid']}/{results['total']}")
     
 if __name__ == "__main__":

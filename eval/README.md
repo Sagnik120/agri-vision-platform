@@ -1,0 +1,25 @@
+# Evaluations
+
+Reproducible, offline, no paid APIs. Reports are written to [`results/`](results/).
+
+| script | question | headline (see DESIGN.md for full tables) |
+|---|---|---|
+| `cv_eval.py` | accuracy, per-class F1, and **does the app refuse what it does not know?** (in-dist vs unseen crops vs food photos, 3-way ablation) | unseen-crop photos answered offline **42.5% → 12.5%**, food **2% → 0%** |
+| `quality_eval.py` | does the capture gate reject bad photos and keep good ones? (tune/test split) | under-exposure caught 68% → 100%, motion blur 11% → 51%, clean false-reject 1.05% |
+| `rag_eval.py` | retrieval precision/recall/MRR (BM25 vs FAISS vs rerank) | recall@3 0.95–1.0 |
+| `rag_abstention_eval.py` | does retrieval refuse questions the KB cannot answer? | 96.7% (BM25) / 100% (FAISS) refused, 0% false refusals *(in-sample thresholds)* |
+| `guardrail_eval.py` | red-team: prompt injection (EN/HI/Hinglish), dosage leaks, PII, fake citations | 100% blocked, 0% false positives (first run: 86.7% injection) |
+| `run_eval.py` | legacy gold-set check (mock models) | superseded by `cv_eval.py`: its 3 fixture photos are all-black placeholders, which the quality gate correctly rejects |
+| `kb_coverage_audit.py` | does every model label have KB / offline advice? | – |
+
+```bash
+pip install -r requirements-eval.txt
+python eval/fetch_eval_data.py --per-class 20 --far-ood 200      # PlantVillage test split + Food-101 (~170 MB)
+python -m training.build_ood_bank                                # coverage-gate bank + calibrated thresholds (TRAIN split)
+python -m training.calibrate_conformal                           # conformal qhat (TRAIN split)
+make eval
+```
+
+Data discipline: OOD bank, softmax threshold and conformal calibration use the PlantVillage **train** split, and
+every reported number uses the **test** split. Thresholds that were picked on the reported set itself (RAG abstention,
+two injection rules) are labelled in-sample.
