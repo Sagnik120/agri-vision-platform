@@ -1,0 +1,9 @@
+# Extra deps for eval/ and bench/ only (the API does not need them).
+-r requirements.txt
+datasets>=3.0        # public eval set download (PlantVillage test split, Food-101 OOD)
+pyarrow>=15
+onnx>=1.16           # bench/onnx_bench.py export + INT8 quantisation
+onnxscript
+psutil
+httpx>=0.27          # bench/api_load.py
+ruff
