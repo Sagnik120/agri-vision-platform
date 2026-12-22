@@ -2,7 +2,6 @@
 
 import json
 
-import pytest
 
 from src.zone2_cloud import advisory_service
 from src.zone2_cloud.context import weather_client

@@ -3,7 +3,7 @@ import sys
 import pytest
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Windows OpenCV pytest module import collision")
-from src.zone1_edge.quality.quality_check import compute_quality, compute_blur_score, compute_exposure_score
+from src.zone1_edge.quality.quality_check import compute_quality
 
 DEMO_DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "demo_data")
 
@@ -56,7 +56,6 @@ def test_overexposed_image_reject(overexposed_image):
     assert any("exposed" in r for r in result["reasons"])
 
 def test_underexposed_image_reject(underexposed_image):
-    import cv2
     import numpy as np
     underexposed_image = (underexposed_image * 0.1).astype(np.uint8)
     result = compute_quality(underexposed_image)

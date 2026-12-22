@@ -1,4 +1,3 @@
-import pytest
 from src.zone2_cloud.gemini.validator import validate_advisory
 
 def test_validate_clean():

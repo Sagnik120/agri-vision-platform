@@ -1,7 +1,5 @@
-import pytest
 from src.zone3_memory.db import farm_memory
 from src.zone3_memory.db.auth import signup
-import os
 from pathlib import Path
 from src.zone2_cloud.gemini.gemini_client import strip_pii
 

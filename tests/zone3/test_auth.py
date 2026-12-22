@@ -1,7 +1,6 @@
 import pytest
 from src.zone3_memory.db.auth import login, signup
 from src.zone3_memory.db import farm_memory
-import os
 from pathlib import Path
 
 test_db = Path("test_auth.db")

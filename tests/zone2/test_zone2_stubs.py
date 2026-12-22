@@ -196,7 +196,6 @@ def test_results_zone2_directories_exist():
 # ===========================================================================
 
 import sys
-import pytest
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows OpenCV pytest module import collision")
 def test_zone1_produces_cloud_payload_matching_contract_6():

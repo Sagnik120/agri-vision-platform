@@ -94,7 +94,6 @@ def test_get_farm_history_signature():
 
 @pytest.fixture
 def test_db(monkeypatch, tmp_path):
-    import sqlite3
     from src.zone3_memory.db import farm_memory
     
     db_path = str(tmp_path / "test_zone3.db")
@@ -273,7 +272,11 @@ def test_zone1_gate_output_has_fields_for_save_observation():
 
     tmp = Path(tempfile.mkdtemp())
     img_path = str(tmp / "test.jpg")
-    Image.new("RGB", (64, 64), (100, 200, 80)).save(img_path)
+    # A blank 64x64 square is (correctly) rejected by the quality check; use a textured photo-sized image.
+    import numpy as np
+    rng = np.random.default_rng(0)
+    pixels = np.clip(np.array([100, 200, 80]) + rng.normal(0, 40, (224, 224, 3)), 0, 255).astype("uint8")
+    Image.fromarray(pixels).save(img_path)
 
     result = run_zone1_pipeline("crop", img_path, mode="mock")
     gate = result["gate"]

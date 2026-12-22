@@ -1,4 +1,3 @@
-import pytest
 from src.zone1_edge.knowledge.kb_loader import get_safety_critical_conditions
 
 def test_get_safety_critical_conditions():
