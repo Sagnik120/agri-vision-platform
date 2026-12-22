@@ -105,6 +105,10 @@ export interface Diagnosis {
   advisory_backend?: string;
   farmer_text: string;
   expert_consultation_recommended?: boolean;
+  /** Cloud advisor failed or answered "unknown"; condition is the vision model's best guess. */
+  cloud_fallback?: boolean;
+  /** Verified offline advice for the same label (cloud results only); its sentences have Hindi. */
+  kb_advice?: { summary?: string; actions?: string[]; warning?: string; safety_note?: string; context_note?: string } | null;
   citations: string[];
   citation_check?: { cited_doc_ids?: string[]; farm_history_refs?: string[]; citations_valid?: boolean };
   weather?: {
@@ -114,6 +118,17 @@ export interface Diagnosis {
     precipitation_last_7d_mm?: number;
   } | null;
   has_image: boolean;
+  /** Zone 1 uncertainty: OOD suspicion + prediction set (calibrated conformal when available). */
+  uncertainty?: {
+    ood_suspect?: boolean;
+    top1?: number;
+    margin?: number;
+    norm_entropy?: number;
+    prediction_set?: { labels: string[]; size: number; calibrated: boolean; coverage_target: number | null };
+  } | null;
+  /** Names of the cloud-advisory guardrails that fired (e.g. "dosage_redacted:1", "ungrounded_abstain"). */
+  guardrails?: string[];
+  retrieval?: { supported?: boolean; top_score?: number | null; backend?: string | null; n_docs?: number };
 }
 
 /** Hindi advisory text from GET /diagnoses/{id}/translation (IndicTrans2, cached server-side). */
@@ -156,6 +171,8 @@ export interface RegionAlert {
   precautions?: string[];
   watch_for?: string;
   safety_critical?: boolean;
+  /** Outbreak built only from the viewing farmer's own checks. */
+  own_farm_only?: boolean;
   // admin broadcast
   title?: string;
   message?: string;
@@ -181,4 +198,6 @@ export interface AskResult {
   sources: string[];
   translated: boolean;
   answer_en?: string;
+  /** Knowledge-base answer as English sentences (the app swaps in hand-written Hindi when available). */
+  answer_parts?: string[];
 }

@@ -106,6 +106,10 @@ export function conditionHi(label: string): string | null {
 
 /** Exact English sentences from the offline knowledge base, gate and quality checks. */
 export const SENTENCE_HI: Record<string, string> = {
+  "The online advisor could not be reached, so this is the photo model's best guess. Please confirm with your local KVK or agriculture officer.": "ऑनलाइन सलाहकार से संपर्क नहीं हो पाया, इसलिए यह फ़ोटो मॉडल का सबसे संभावित अनुमान है। कृपया अपने नज़दीकी केवीके या कृषि अधिकारी से पुष्टि करें।",
+  "Consult an expert locally.": "किसी स्थानीय विशेषज्ञ से सलाह लें।",
+  "Advisory service unavailable or malformed response.": "सलाह सेवा अभी उपलब्ध नहीं है।",
+  "Cloud service unavailable or malformed response.": "क्लाउड सेवा अभी उपलब्ध नहीं है।",
   // --- local_advisories.json: descriptions
   "Fungal disease causing concentric brown spots on lower leaves, spreading upward.": "फफूंद रोग जिसमें निचली पत्तियों पर गोल छल्लेदार भूरे धब्बे बनते हैं, जो ऊपर की ओर फैलते हैं।",
   "Aggressive fungal-like disease (Phytophthora) causing dark, water-soaked lesions that spread rapidly in humid weather.": "तेज़ी से फैलने वाला फफूंद जैसा रोग (फाइटोफ्थोरा), जिसमें गहरे, पानी से भीगे जैसे धब्बे बनते हैं और नम मौसम में तेज़ी से फैलते हैं।",

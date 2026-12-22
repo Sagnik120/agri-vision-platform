@@ -12,6 +12,16 @@ export type ShimmeringTextProps = Omit<HTMLMotionProps<"span">, "children"> & {
   isStopped?: boolean;
 };
 
+/**
+ * Pieces that animate one after another. Latin text shimmers per character; Indic scripts
+ * (Devanagari etc.) shimmer per word, because wrapping each code unit in its own inline-block
+ * breaks shaping — vowel signs and conjuncts detach from their consonants ("गुणवत्ता" -> "ग ु ण…").
+ */
+function splitPieces(text: string): string[] {
+  if (/[\u0900-\u0DFF]/.test(text)) return text.split(/(\s+)/).filter(Boolean);
+  return text.split("");
+}
+
 export function ShimmeringText({
   text,
   duration = 1,
@@ -19,6 +29,8 @@ export function ShimmeringText({
   className,
   ...props
 }: ShimmeringTextProps) {
+  const pieces = React.useMemo(() => splitPieces(text ?? ""), [text]);
+  const count = Math.max(pieces.length, 1);
   const createCharVariants = React.useCallback(
     (charIndex: number): Variants => ({
       running: {
@@ -27,8 +39,8 @@ export function ShimmeringText({
           duration,
           repeat: Infinity,
           repeatType: "loop" as const,
-          repeatDelay: text.length * 0.05,
-          delay: (charIndex * duration) / text.length,
+          repeatDelay: count * 0.05,
+          delay: (charIndex * duration) / count,
           ease: "easeInOut",
         },
       },
@@ -40,7 +52,7 @@ export function ShimmeringText({
         },
       },
     }),
-    [duration, text.length]
+    [duration, count]
   );
 
   return (
@@ -53,7 +65,7 @@ export function ShimmeringText({
       )}
       {...props}
     >
-      {text?.split("")?.map((char, i) => (
+      {pieces.map((char, i) => (
         <motion.span
           key={i}
           className="inline-block whitespace-pre"
