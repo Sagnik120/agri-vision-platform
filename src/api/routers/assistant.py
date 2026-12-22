@@ -40,7 +40,7 @@ async def speak(body: SpeakBody, _: str = Depends(current_farm_id)) -> Response:
     try:
         audio = await voice.synthesize(body.text, body.lang)
     except ValueError as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+        raise HTTPException(422, str(e)) from e
     except RuntimeError as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
     return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
@@ -60,4 +60,4 @@ async def ask(body: AskBody, farm_id: str = Depends(current_farm_id)) -> dict:
 @router.get("/alerts")
 def farmer_alerts(farm_id: str = Depends(current_farm_id)) -> dict:
     region = (repository.get_profile(farm_id) or {}).get("region")
-    return alerts.farmer_alerts(region)
+    return alerts.farmer_alerts(region, farm_id=farm_id)

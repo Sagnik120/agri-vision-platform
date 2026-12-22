@@ -31,7 +31,7 @@ def me(farm_id: str = Depends(current_farm_id)) -> dict:
 def update_me(body: ProfileUpdate, farm_id: str = Depends(current_farm_id)) -> dict:
     if body.region is not None:
         if body.region not in INDIAN_REGIONS:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown region.")
+            raise HTTPException(422, "Unknown region.")
         farm_memory.update_farm_location(farm_id, body.region)
     return me(farm_id)
 

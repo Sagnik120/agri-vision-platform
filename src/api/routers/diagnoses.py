@@ -11,14 +11,45 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from src.api import diagnosis_service, repository, translation
+from src.api import diagnosis_service, hardening, repository, translation
 from src.api.config import settings
 from src.api.security import current_farm_id, read_token
 
 router = APIRouter(prefix="/diagnoses", tags=["diagnoses"])
 
 _ALLOWED = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+MAX_FARMER_TEXT = 1000
+_SEASONS = ("kharif", "rabi", "zaid")
+_LEVEL = r"^(very_low|low|normal|high|none)$"
+
+
+class SensorReading(BaseModel):
+    """Livestock sensor panel. Bounds are physiological sanity limits, not disease thresholds."""
+    model_config = ConfigDict(extra="ignore")
+    temperature: float | None = Field(None, ge=30.0, le=45.0)
+    activity: str | None = Field(None, pattern=_LEVEL)
+    feed_intake: str | None = Field(None, pattern=_LEVEL)
+    previous_reading: dict | None = None
+
+
+def parse_sensor(raw: str | None) -> dict | None:
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise HTTPException(422, "sensor must be valid JSON.") from e
+    if not isinstance(data, dict):
+        raise HTTPException(422, "sensor must be a JSON object.")
+    try:
+        reading = SensorReading.model_validate(data)
+    except ValidationError as e:
+        field = ".".join(str(x) for x in e.errors()[0]["loc"]) or "sensor"
+        raise HTTPException(422, f"sensor.{field} is out of range or invalid.") from e
+    out = reading.model_dump(exclude_none=True)
+    return out or None
 
 
 @router.post("")
@@ -31,20 +62,25 @@ async def create_diagnosis(
     farm_id: str = Depends(current_farm_id),
 ) -> StreamingResponse:
     if domain not in ("auto", "crop", "livestock"):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "domain must be auto, crop or livestock.")
-    ext = _ALLOWED.get(image.content_type or "")
-    if not ext:
+        raise HTTPException(422, "domain must be auto, crop or livestock.")
+    if season and season not in _SEASONS:
+        raise HTTPException(422, "season must be kharif, rabi or zaid.")
+    if len(farmer_text) > MAX_FARMER_TEXT:
+        raise HTTPException(422, f"Description is longer than {MAX_FARMER_TEXT} characters.")
+    if not _ALLOWED.get(image.content_type or ""):
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Please upload a JPG, PNG or WebP photo.")
-    data = await image.read()
+    if not hardening.DIAGNOSES_PER_FARM.hit(farm_id):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many checks in a minute. Please wait a moment.",
+                            headers={"Retry-After": str(int(hardening.DIAGNOSES_PER_FARM.retry_after(farm_id)) + 1)})
+    data = await image.read(settings.max_upload_bytes + 1)  # never buffer more than the limit
     if len(data) > settings.max_upload_bytes:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Photo is larger than 10 MB.")
+    # The Content-Type header is client-controlled: trust the bytes, not the label.
+    ext, problem = hardening.validate_image_bytes(data)
+    if not ext:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, problem)
 
-    sensor_reading = None
-    if sensor:
-        try:
-            sensor_reading = json.loads(sensor)
-        except json.JSONDecodeError as e:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "sensor must be valid JSON.") from e
+    sensor_reading = parse_sensor(sensor)
 
     # Keep the original (sanitized) filename like the Streamlit shell does:
     # the mock router's domain heuristic reads it.
@@ -103,7 +139,7 @@ def get_diagnosis(observation_id: int, farm_id: str = Depends(current_farm_id)) 
 def get_translation(observation_id: int, lang: str = Query("hi"), farm_id: str = Depends(current_farm_id)) -> dict:
     """Hindi version of the advisory text, translated once with IndicTrans2 and cached in the sidecar."""
     if lang != "hi":
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Only Hindi is supported.")
+        raise HTTPException(422, "Only Hindi is supported.")
     detail = diagnosis_service.load_detail(farm_id, observation_id)
     if not detail:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Record not found.")
