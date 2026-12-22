@@ -9,6 +9,9 @@ line the demo script (Section 8) expects.
 
 from __future__ import annotations
 
+import logging
+import math
+
 from src.zone1_edge.experts.crop_expert import run as _run_crop_single
 from src.zone1_edge.experts.livestock_expert import run as _run_livestock_single
 
@@ -21,7 +24,7 @@ def _run_domain_expert(domain: str, image_path: str, mode: str = None) -> dict:
         try:
             return moe_expert.run(domain, image_path, mode=mode)
         except Exception as e:  # noqa: BLE001 - never break the pipeline on MoE failure
-            print(f"Warning: MoE path failed for {domain} ({e}); using single expert.")
+            logger.warning("MoE path failed for %s (%s); using single expert.", domain, e)
     single = _run_crop_single if domain == "crop" else _run_livestock_single
     return single(image_path, mode=mode)
 
@@ -34,7 +37,9 @@ def run_livestock_expert(image_path: str, mode: str = None) -> dict:
     return _run_domain_expert("livestock", image_path, mode)
 
 VALID_DOMAINS = ("crop", "livestock")
-import math
+DOMAIN_PROMPTS = ("a photo of a plant leaf or crop", "a photo of a cow or livestock animal",
+                  "a photo of something else entirely")
+logger = logging.getLogger(__name__)
 
 def compute_entropy(top_k: list) -> float:
     entropy = 0.0
@@ -65,42 +70,24 @@ def auto_route(image_path: str, mode: str = None) -> dict:
         else:
             return {"chosen_domain": "livestock", "expert_output": run_livestock_expert(image_path, mode=mode)}
         
-    # 2. Real AI Semantic Routing
-    import torch
-    from transformers import pipeline
-    from PIL import Image
-    
+    # 2. Real semantic routing with the shared, cached CLIP (was: a new pipeline per request, loaded from a
+    #    local dir that is empty on a fresh clone -> silently fell back to the filename heuristic).
     try:
-        # Load the zero-shot model purely for high-level domain classification
-        classifier = pipeline(
-            "zero-shot-image-classification",
-            model=str(config.LIVESTOCK_MODEL_LOCAL_DIR),
-            device="cuda" if torch.cuda.is_available() else "cpu"
-        )
-        img = Image.open(image_path).convert("RGB")
-        # Ask it a balanced, high-level question including a rejection class
-        res = classifier(img, candidate_labels=[
-            "a photo of a plant leaf or crop", 
-            "a photo of a cow or livestock animal",
-            "a photo of something else entirely"
-        ])
-        
-        top_label = res[0]["label"]
-        if "plant" in top_label:
-            chosen = "crop"
-            expert_res = run_crop_expert(image_path, mode=mode)
-        elif "cow" in top_label or "livestock" in top_label:
-            chosen = "livestock"
-            expert_res = run_livestock_expert(image_path, mode=mode)
+        from PIL import Image
+
+        from src.zone1_edge.semantic import clip_zero_shot as clip
+        res = clip.classify(Image.open(image_path), DOMAIN_PROMPTS)
+        top_label = res[0][0]
+        if top_label == DOMAIN_PROMPTS[0]:
+            chosen, expert_res = "crop", run_crop_expert(image_path, mode=mode)
+        elif top_label == DOMAIN_PROMPTS[1]:
+            chosen, expert_res = "livestock", run_livestock_expert(image_path, mode=mode)
         else:
-            chosen = "none"
-            expert_res = None
-            
-    except Exception as e:
-        # Fallback if pipeline fails
-        print(f"Warning: Semantic router failed ({e}), falling back to heuristic mock.")
+            chosen, expert_res = "none", None
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Semantic router failed (%s), falling back to heuristic routing.", e)
         return auto_route(image_path, mode="mock")
-        
+
     return {
         "chosen_domain": chosen,
         "expert_output": expert_res
@@ -115,7 +102,7 @@ def route(domain: str, image_path: str, mode: str = None) -> dict:
         raise ValueError(f"domain must be one of {VALID_DOMAINS}, got {domain!r}")
 
     expert_name = "Crop Disease & Pest Expert" if domain == "crop" else "Livestock Health & Behavior Expert"
-    print(f"Detected task -> {domain} -> Expert selected: {expert_name}")
+    logger.debug("Detected task -> %s -> Expert selected: %s", domain, expert_name)
 
     if domain == "crop":
         return run_crop_expert(image_path, mode=mode)
