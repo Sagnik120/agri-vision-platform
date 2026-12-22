@@ -104,6 +104,7 @@ export function useDiagnosisRun() {
         await diagnosisApi.run(input, push, abort.current.signal);
         queryClient.invalidateQueries({ queryKey: queryKeys.history });
         queryClient.invalidateQueries({ queryKey: queryKeys.stats });
+        queryClient.invalidateQueries({ queryKey: queryKeys.alerts }); // a new disease may change nearby alerts
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
         push({ type: "error", message: (err as Error).message });

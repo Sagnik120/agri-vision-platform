@@ -60,6 +60,8 @@ export function SettingsView() {
     onSuccess: (f) => {
       setFarmer(f);
       qc.setQueryData(queryKeys.me, f);
+      // Alerts are per region: drop the old state's outbreaks immediately.
+      qc.invalidateQueries({ queryKey: queryKeys.alerts });
       toast.success(t("set.regionSaved"), { description: f.region ? regionName(f.region) : undefined });
     },
     onError: (e) => toast.error(text((e as Error).message)),

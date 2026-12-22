@@ -77,7 +77,7 @@ export function describe(code: number): { icon: LucideIcon; key: MessageKey } {
 }
 
 /** Plain farm guidance from today's numbers — conservative, never a diagnosis. */
-function farmTips(f: Forecast): MessageKey[] {
+export function farmTips(f: Forecast): MessageKey[] {
   const c = f.current;
   const rainToday = f.daily.precipitation_probability_max[0] ?? 0;
   const tips: MessageKey[] = [];

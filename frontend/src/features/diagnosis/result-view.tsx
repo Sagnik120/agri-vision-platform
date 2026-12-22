@@ -99,8 +99,16 @@ export function ResultView({
   const tq = useHindiAdvice(d, translatable && lang === "hi");
   const machine = lang === "hi" && d.route === "cloud" && tq.data?.available && !original ? tq.data : null;
   const translating = lang === "hi" && d.route === "cloud" && translatable && tq.isPending;
-  const summary = machine ? machine.summary : text(d.summary);
-  const actions = machine ? machine.actions : d.actions.map(text);
+  // Hindi without machine translation: use the verified offline advice for the same condition
+  // when every sentence of it has a hand-written Hindi version.
+  const kb = d.kb_advice;
+  const kbHi =
+    lang === "hi" && !machine && d.route === "cloud" && kb && tq.data && !tq.data.available
+      ? { summary: text(kb.summary ?? ""), actions: (kb.actions ?? []).filter(Boolean).map(text) }
+      : null;
+  const useKb = !!kbHi && [kbHi.summary, ...kbHi.actions].filter(Boolean).every((x) => /[\u0900-\u097F]/.test(x));
+  const summary = machine ? machine.summary : useKb ? kbHi!.summary : text(d.summary);
+  const actions = machine ? machine.actions : useKb ? kbHi!.actions : d.actions.map(text);
   const warning = machine ? machine.warning : text(d.warning);
   const safety = machine ? machine.safety_note : text(d.safety_note ?? "");
   const contextNote = machine ? machine.context_note : text(d.context?.note ?? "");
@@ -153,7 +161,7 @@ export function ResultView({
                 {lang === "hi" && d.route === "cloud" && translatable && tq.data && (
                   <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-ink-3">
                     <Languages className="size-3.5" />
-                    {tq.data.available ? t("res.translated") : t("res.untranslated")}
+                    {tq.data.available ? t("res.translated") : useKb ? t("res.kbHindi") : t("res.untranslated")}
                     {tq.data.available && (
                       <button onClick={() => setOriginal((o) => !o)} className="font-bold text-leaf hover:underline">
                         {original ? t("res.showHindi") : t("res.showOriginal")}
@@ -180,9 +188,16 @@ export function ResultView({
       </Card>
 
       {/* Alerts */}
-      {d.expert_consultation_recommended && <Callout tone="brick" icon={AlertOctagon}>{t("res.expert")}</Callout>}
+      {d.expert_consultation_recommended && <Callout tone="brick" icon={AlertOctagon}>{t(d.domain === "livestock" ? "res.expertLivestock" : "res.expertCrop")}</Callout>}
       {isMock && <Callout tone="ochre" icon={FlaskConical}>{t("res.mock")}</Callout>}
       {d.quality_flag === "warn" && <Callout tone="amber" icon={TriangleAlert}>{t("res.lowQuality")}</Callout>}
+      {d.uncertainty?.ood_suspect && <Callout tone="amber" icon={TriangleAlert}>{t("res.ood")}</Callout>}
+      {(d.uncertainty?.prediction_set?.size ?? 0) > 1 && !d.uncertainty?.ood_suspect && (
+        <Callout tone="ochre" icon={Info}>
+          {t("res.couldBe")}{" "}
+          {d.uncertainty!.prediction_set!.labels.map((l) => l.replace(/_+/g, " ").trim()).join(" / ")}
+        </Callout>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
         <div className="space-y-5">
