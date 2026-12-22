@@ -1,0 +1,12 @@
+.venv
+**/__pycache__
+**/node_modules
+frontend/.next
+.git
+data
+results
+models_cache
+*.pptx
+*.png
+demo_data
+.env

@@ -1,0 +1,41 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      AGRIVISION_EXPERT_MODE: mock      # deterministic, no model downloads
+      GEMINI_ENABLED: "false"           # never call paid APIs from CI
+      TRANSLATION_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: sudo apt-get update && sudo apt-get install -y libgl1
+      - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt ruff pip-audit
+      - name: Lint (errors only)
+        run: ruff check src eval bench training --select E9,F63,F7,F82
+      - name: Tests
+        run: pytest
+      - name: Guardrail red-team eval (deterministic)
+        run: python eval/guardrail_eval.py
+      - name: RAG abstention eval (BM25, no model download)
+        run: python eval/rag_abstention_eval.py --backend lexical
+      - name: Dependency vulnerability audit
+        run: pip-audit -r requirements.txt || true   # report-only: upstream CVEs must not block the demo
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: frontend}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
