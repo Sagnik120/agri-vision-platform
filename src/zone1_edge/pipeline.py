@@ -26,7 +26,13 @@ from typing import Optional
 
 from src.zone1_edge.task_router import task_router
 from src.zone1_edge.multimodal import text_evidence, sensor_expert, fusion, confidence_gate
+from src.zone1_edge import config
 from src.zone1_edge.knowledge import local_advisory
+
+
+def coverage_enabled() -> bool:
+    import os
+    return os.environ.get("AGRIVISION_COVERAGE_GATE", "auto").lower() not in ("0", "false", "off")
 
 
 def run_zone1_pipeline(
@@ -49,17 +55,21 @@ def run_zone1_pipeline(
     
     # 1. Quality Check
     img = cv2.imread(image_path)
-    if img is not None:
-        quality_res = quality_check.compute_quality(img)
-        if quality_res["quality_flag"] == "reject":
-            reason_str = " ".join(quality_res.get("reasons", ["Image too blurry or dark. Please retake the photo."]))
-            return {
-                "gate": {"route": "reject", "reason": reason_str},
-                "quality": quality_res
-            }
-        input_quality_ok = (quality_res["quality_flag"] == "ok")
-    else:
-        quality_res = {"quality_flag": "ok"} # fallback if image path is bad or synthetic
+    if img is None:
+        # Unreadable / corrupt / non-image file. Previously this fell through as quality "ok" and the
+        # model was asked to classify garbage. Fail safe: never diagnose what we could not decode.
+        return {
+            "gate": {"route": "reject", "reason": "The photo could not be read. Please take the photo again."},
+            "quality": {"quality_flag": "reject", "reasons": ["unreadable image"]},
+        }
+    quality_res = quality_check.compute_quality(img)
+    if quality_res["quality_flag"] == "reject":
+        reason_str = " ".join(quality_res.get("reasons", ["Image too blurry or dark. Please retake the photo."]))
+        return {
+            "gate": {"route": "reject", "reason": reason_str},
+            "quality": quality_res
+        }
+    input_quality_ok = input_quality_ok and (quality_res["quality_flag"] == "ok")
 
     # 2. Task Routing
     if domain == "auto":
@@ -89,8 +99,21 @@ def run_zone1_pipeline(
             previous_reading=sensor_reading.get("previous_reading"),
         )
 
+    # Uncertainty on the *visual* distribution (before text/sensor fusion can inflate it).
+    from src.zone1_edge.multimodal import uncertainty
+    unc = uncertainty.assess(image_output.get("top_k", []), actual_domain)
+    # Coverage gate: is this a plant the expert was trained on at all? (kNN in CLIP space; see coverage_gate.py)
+    if actual_domain == "crop" and (mode or config.EXPERT_MODE) != "mock" and coverage_enabled():
+        from src.zone1_edge.multimodal import coverage_gate
+        cov = coverage_gate.check(image_path, "crop", top1=unc.get("top1"))
+        unc["coverage"] = cov
+        if cov.get("available") and not cov.get("covered"):
+            unc["ood_suspect"] = True
+            unc["reasons"] = unc.get("reasons", []) + [cov.get("reason") or "not covered by the offline model"]
+
     fusion_out = fusion.fuse(image_output, text_ev, sensor_out)
-    gate_out = confidence_gate.decide_route(fusion_out, input_quality_ok=input_quality_ok)
+    gate_out = confidence_gate.decide_route(fusion_out, input_quality_ok=input_quality_ok,
+                                            ood_suspect=unc["ood_suspect"])
 
     # 5. Explainability
     from src.zone1_edge.explainability import explainability
@@ -120,6 +143,8 @@ def run_zone1_pipeline(
         "explainability": explain_out,
         "local_advisory": local_adv,
         "context": context,
+        "uncertainty": unc,
+        "quality": quality_res,
     }
 
 
