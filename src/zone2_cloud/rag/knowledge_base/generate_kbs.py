@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 kb_dir = Path(__file__).resolve().parent

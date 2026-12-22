@@ -26,7 +26,7 @@ import json
 import math
 import os
 import re
-from collections import Counter
+from collections import Counter, OrderedDict
 from pathlib import Path
 
 from src.zone2_cloud.rag.kb_metadata import load_kb
@@ -125,10 +125,38 @@ def _rerank(query: str, docs: list[dict]) -> list[dict]:
     return sorted(docs, key=lambda d: d["rerank_score"], reverse=True)
 
 
+_CACHE_MAX = 256
+_cache: "OrderedDict[tuple, list[dict]]" = OrderedDict()
+CACHE_STATS = {"hits": 0, "misses": 0}
+
+
+def _normalize_query(q: str) -> str:
+    """Case/whitespace/punctuation-insensitive key so repeated farmer questions hit the cache."""
+    return " ".join(re.findall(r"\w+", (q or "").lower()))
+
+
 def retrieve_docs(query: str, k: int = 3, domain: str | None = None,
                   rerank: bool = False, backend: str | None = None) -> list[dict]:
-    """Top-k docs: [{doc_id, condition, domain, source, text, score, backend}, ...]."""
+    """Top-k docs: [{doc_id, condition, domain, source, text, score, backend}, ...].
+
+    Results are memoised in a small LRU keyed on the normalised query: the same disease is asked about
+    many times in one region/season, and FAISS needs a MiniLM forward pass per query (~10 ms CPU).
+    """
     backend = (backend or _backend())
+    key = (_normalize_query(query), k, domain, rerank, backend, os.environ.get("RAG_RERANK_MODEL"))
+    if key in _cache:
+        _cache.move_to_end(key)
+        CACHE_STATS["hits"] += 1
+        return [dict(d) for d in _cache[key]]
+    CACHE_STATS["misses"] += 1
+    out = _retrieve_uncached(query, k, domain, rerank, backend)
+    _cache[key] = [dict(d) for d in out]
+    if len(_cache) > _CACHE_MAX:
+        _cache.popitem(last=False)
+    return out
+
+
+def _retrieve_uncached(query: str, k: int, domain: str | None, rerank: bool, backend: str) -> list[dict]:
     candidates = []
     state = _load_faiss() if backend in ("auto", "faiss") else False
     if state:
@@ -159,9 +187,8 @@ def format_docs(docs: list[dict]) -> str:
 def retrieve(query: str, k: int = 3) -> str:
     """Legacy API: top-k snippets concatenated as one string (each tagged with its doc_id)."""
     docs = retrieve_docs(query, k=k)
-    if not docs:
-        return "Mock retrieved knowledge for: " + query
-    return format_docs(docs)
+    # Empty string, not a fake snippet: an empty context is what lets the guardrails abstain.
+    return format_docs(docs) if docs else ""
 
 
 if __name__ == "__main__":
