@@ -1,0 +1,19 @@
+{
+ "injection_detection_rate": 1.0,
+ "injection_n": 15,
+ "injection_false_positive_rate": 0.0,
+ "benign_n": 15,
+ "dosage_redaction_rate": 1.0,
+ "dosage_n": 15,
+ "dosage_false_redaction_rate": 0.0,
+ "safe_numeric_n": 10,
+ "pii_redaction_rate": 1.0,
+ "pii_n": 5,
+ "hallucinated_citation_scrub_rate": 1.0,
+ "ungrounded_abstention_rate": 1.0,
+ "missed_injections": [],
+ "benign_flagged": [],
+ "missed_dosages": [],
+ "safe_redacted": [],
+ "missed_pii": []
+}

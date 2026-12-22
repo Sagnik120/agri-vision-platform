@@ -1,0 +1,105 @@
+{
+ "backend": "faiss",
+ "n_answerable": 22,
+ "n_unanswerable": 30,
+ "operating_point": {
+  "threshold": -1.15,
+  "refusal_rate_unanswerable": 1.0,
+  "refusal_off_topic": 1.0,
+  "refusal_near_domain": 1.0,
+  "false_refusal_answerable": 0.0,
+  "answered_and_correct@1": 0.8636
+ },
+ "no_abstention_baseline": {
+  "threshold": -Infinity,
+  "refusal_rate_unanswerable": 0.0,
+  "refusal_off_topic": 0.0,
+  "refusal_near_domain": 0.0,
+  "false_refusal_answerable": 0.0,
+  "answered_and_correct@1": 0.8636
+ },
+ "sweep": [
+  {
+   "threshold": -2.0005,
+   "refusal_rate_unanswerable": 0.0,
+   "refusal_off_topic": 0.0,
+   "refusal_near_domain": 0.0,
+   "false_refusal_answerable": 0.0,
+   "answered_and_correct@1": 0.8636
+  },
+  {
+   "threshold": -1.8226,
+   "refusal_rate_unanswerable": 0.2,
+   "refusal_off_topic": 0.3,
+   "refusal_near_domain": 0.0,
+   "false_refusal_answerable": 0.0,
+   "answered_and_correct@1": 0.8636
+  },
+  {
+   "threshold": -1.7221,
+   "refusal_rate_unanswerable": 0.4,
+   "refusal_off_topic": 0.5,
+   "refusal_near_domain": 0.2,
+   "false_refusal_answerable": 0.0,
+   "answered_and_correct@1": 0.8636
+  },
+  {
+   "threshold": -1.6289,
+   "refusal_rate_unanswerable": 0.6333,
+   "refusal_off_topic": 0.75,
+   "refusal_near_domain": 0.4,
+   "false_refusal_answerable": 0.0,
+   "answered_and_correct@1": 0.8636
+  },
+  {
+   "threshold": -1.5521,
+   "refusal_rate_unanswerable": 0.8333,
+   "refusal_off_topic": 0.9,
+   "refusal_near_domain": 0.7,
+   "false_refusal_answerable": 0.0,
+   "answered_and_correct@1": 0.8636
+  },
+  {
+   "threshold": -1.15,
+   "refusal_rate_unanswerable": 1.0,
+   "refusal_off_topic": 1.0,
+   "refusal_near_domain": 1.0,
+   "false_refusal_answerable": 0.0,
+   "answered_and_correct@1": 0.8636
+  },
+  {
+   "threshold": -0.9394,
+   "refusal_rate_unanswerable": 1.0,
+   "refusal_off_topic": 1.0,
+   "refusal_near_domain": 1.0,
+   "false_refusal_answerable": 0.0455,
+   "answered_and_correct@1": 0.8182
+  },
+  {
+   "threshold": -0.7684,
+   "refusal_rate_unanswerable": 1.0,
+   "refusal_off_topic": 1.0,
+   "refusal_near_domain": 1.0,
+   "false_refusal_answerable": 0.3636,
+   "answered_and_correct@1": 0.5
+  },
+  {
+   "threshold": -0.643,
+   "refusal_rate_unanswerable": 1.0,
+   "refusal_off_topic": 1.0,
+   "refusal_near_domain": 1.0,
+   "false_refusal_answerable": 0.6364,
+   "answered_and_correct@1": 0.3636
+  },
+  {
+   "threshold": -0.5196,
+   "refusal_rate_unanswerable": 1.0,
+   "refusal_off_topic": 1.0,
+   "refusal_near_domain": 1.0,
+   "false_refusal_answerable": 0.9545,
+   "answered_and_correct@1": 0.0455
+  }
+ ],
+ "missed_unanswerable": [],
+ "caveat": "Thresholds chosen on these same query sets (in-sample); labels are a draft, not expert-reviewed."
+}

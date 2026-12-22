@@ -1,0 +1,38 @@
+{
+ "split": "tune",
+ "n_clean": 380,
+ "false_reject_rate_clean": 0.0053,
+ "clean_warn_or_reject_rate": 0.0132,
+ "reject_rate": {
+  "gaussian_blur_s4": 1.0,
+  "gaussian_blur_s8": 1.0,
+  "motion_blur_15px": 0.1132,
+  "underexposed_x0.12": 1.0,
+  "overexposed_+200": 1.0,
+  "low_contrast_x0.05": 1.0,
+  "tiny_40px": 1.0
+ },
+ "warn_or_reject_rate": {
+  "gaussian_blur_s4": 1.0,
+  "gaussian_blur_s8": 1.0,
+  "motion_blur_15px": 0.4816,
+  "underexposed_x0.12": 1.0,
+  "overexposed_+200": 1.0,
+  "low_contrast_x0.05": 1.0,
+  "tiny_40px": 1.0
+ },
+ "false_reject_examples": [
+  {
+   "image": "Corn__maize____healthy/2022.jpg",
+   "reasons": [
+    "Image is too blurry."
+   ]
+  },
+  {
+   "image": "Tomato___Tomato_Yellow_Leaf_Curl_Virus/9449.jpg",
+   "reasons": [
+    "Image is too blurry."
+   ]
+  }
+ ]
+}
