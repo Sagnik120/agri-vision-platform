@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowRight, Beef, BookOpen, Camera, Keyboard, Mic, MicOff, RotateCcw, Send, Sparkles, Sprout, Square, Volume2, VolumeX,
+  ArrowRight, Beef, BookOpen, Camera, Keyboard, Mic, RotateCcw, Send, SkipForward, Sparkles, Sprout, Volume2, VolumeX,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
@@ -11,11 +11,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfidenceRing } from "@/components/feedback/confidence-ring";
 import { Badge, Card } from "@/components/ui/card";
 import { alertsApi, diagnosisApi, voiceApi } from "@/core/api/endpoints";
-import { greetingKey } from "@/core/format";
 import { type Lang, type MessageKey, localizeDigits, translate } from "@/core/i18n";
 import { REGION_HI, conditionHi, sentenceHi } from "@/core/i18n/content-hi";
 import type { AlertsResponse, Diagnosis, Domain, SensorLevel, SensorReading } from "@/core/types";
-import { describe, fetchForecast, usePlace } from "@/features/dashboard/weather-card";
+import { describe, farmTips, fetchForecast, usePlace } from "@/features/dashboard/weather-card";
 import { PipelineTimeline } from "@/features/diagnosis/pipeline-timeline";
 import { useDiagnosisRun, type RunState } from "@/features/diagnosis/use-diagnosis-run";
 import { queryKeys } from "@/features/farm/queries";
@@ -31,11 +30,14 @@ type Who = "bot" | "you";
 interface Bubble { id: number; who: Who; text: string; note?: string; image?: string }
 interface Choice { label: string; value: string; icon?: typeof Sprout }
 type Reply = { kind: "text"; text: string } | { kind: "photo"; file: File };
-interface Ask { choices?: Choice[]; photo?: boolean; listenLang: Lang; freeText?: boolean }
+/** `say`: the question itself, spoken while its choices are already on screen. */
+interface Ask { say?: { show: string; parts: [string, Lang][] }; choices?: Choice[]; photo?: boolean; listenLang: Lang; freeText?: boolean; hint?: MessageKey; bilingual?: boolean }
 
 class Cancelled extends Error {}
 
 /** Condition / KB sentence / region in the conversation language (hand-written dictionary, no LLM). */
+const q1 = (text: string, l: Lang): Ask["say"] => ({ show: localizeDigits(text, l), parts: [[text, l]] });
+const q2 = (hi: string, en: string): Ask["say"] => ({ show: `${hi}\n${en}`, parts: [[hi, "hi"], [en, "en"]] });
 const condIn = (lang: Lang, c: string) => (lang === "hi" ? (conditionHi(c) ?? c) : c);
 const textIn = (lang: Lang, s: string) => (lang === "hi" ? (sentenceHi(s) ?? s) : s);
 const regionIn = (lang: Lang, r: string) => (lang === "hi" ? (REGION_HI[r] ?? r) : r);
@@ -110,6 +112,10 @@ export function VoiceAssistant() {
   const scroller = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const nextId = useRef(0);
+  const photoUrls = useRef<string[]>([]);
+  // The farmer's own mic choice; it stays as they left it across questions.
+  const micPaused = useRef(false);
+  const [micOff, setMicOff] = useState(false);
 
   // Resolve the diagnosis waiter once the streamed run finishes.
   useEffect(() => {
@@ -124,38 +130,108 @@ export function VoiceAssistant() {
     setBubbles((b) => [...b, { id: nextId.current++, who, text, ...extra }]);
   }, []);
 
+  /** Show the farmer's last reply as the understood choice, in the conversation language. */
+  const relabel = useCallback((text: string) => {
+    setBubbles((b) => {
+      const i = b.map((x) => x.who).lastIndexOf("you");
+      if (i < 0 || b[i].image) return b;
+      const next = [...b];
+      next[i] = { ...next[i], text };
+      return next;
+    });
+  }, []);
+
   const guard = useCallback((my: number) => {
     if (my !== session.current) throw new Cancelled();
   }, []);
 
+  /**
+   * Keep the mic on while a question is waiting, like a phone call: the browser ends recognition
+   * after a few seconds of silence, so we quietly start it again. It stops only when the farmer
+   * answers (voice, tap or typing), turns the mic off, or denies permission.
+   */
   const listenOnce = useCallback(async (my: number, listenLang: Lang) => {
-    if (!listener.supported || my !== session.current) return;
-    const out = await listener.listen(listenLang);
-    if (my !== session.current || !pending.current) return;
-    if ("text" in out) {
-      const r = pending.current;
-      pending.current = null;
-      setHint(null);
-      add("you", out.text);
-      r({ kind: "text", text: out.text });
-    } else if (out.error === "denied") setHint("va.micDenied");
-    else if (out.error !== "aborted") setHint("va.notUnderstood");
+    if (!listener.supported || my !== session.current || micPaused.current) return;
+    let failures = 0;
+    while (my === session.current && pending.current && !micPaused.current) {
+      const waitingFor = pending.current;
+      const out = await listener.listen(listenLang);
+      if (my !== session.current || pending.current !== waitingFor) return;
+      if ("text" in out) {
+        pending.current = null;
+        setHint(null);
+        add("you", out.text);
+        waitingFor({ kind: "text", text: out.text });
+        return;
+      }
+      if (out.error === "denied") {
+        setHint("va.micDenied");
+        micPaused.current = true;
+        setMicOff(true);
+        return;
+      }
+      if (out.error === "aborted") return; // stopped by the farmer or by an answer
+      if (out.error === "failed" && ++failures >= 4) {
+        setHint("va.micFailed"); // e.g. no network for speech recognition
+        return;
+      }
+      if (out.error === "failed") await new Promise((r) => setTimeout(r, 600));
+    }
   }, [add, listener]);
+
+  const toggleMic = (listenLang: Lang) => {
+    if (micPaused.current) {
+      micPaused.current = false;
+      setMicOff(false);
+      setHint(null);
+      void listenOnce(session.current, listenLang);
+    } else {
+      micPaused.current = true;
+      setMicOff(true);
+      listener.stop();
+    }
+  };
 
   /** Wait for the farmer: voice (auto-started), a tapped choice, typed text or a photo. */
   const prompt = useCallback((my: number, a: Ask) => {
     guard(my);
     setAsk(a);
     setHint(null);
+    if (a.say) add("bot", a.say.show);
+    if (a.hint) {
+      const shown = a.bilingual
+        ? `${translate("hi", a.hint)}\n${translate("en", a.hint)}`
+        : localizeDigits(translate(a.listenLang, a.hint), a.listenLang);
+      add("bot", shown);
+    }
     return new Promise<Reply>((resolve, reject) => {
-      pending.current = (r) => {
+      const mine = (r: Reply) => {
         setAsk(null);
         if (my !== session.current) reject(new Cancelled());
         else resolve(r);
       };
-      if (!a.photo) void listenOnce(my, a.listenLang);
+      pending.current = mine;
+      void (async () => {
+        // A retry hint ("didn't understand", "temperature out of range") is shown AND spoken.
+        // Listening starts only afterwards, so the mic doesn't hear the assistant's own voice.
+        // The farmer can tap a choice while the question is still being spoken.
+        for (const [text, l] of a.say?.parts ?? []) {
+          if (pending.current !== mine) break;
+          await speaker.speak(text, l);
+        }
+        if (a.hint && pending.current === mine) {
+          if (a.bilingual) {
+            await speaker.speak(translate("hi", a.hint), "hi");
+            if (pending.current === mine) await speaker.speak(translate("en", a.hint), "en");
+          } else {
+            await speaker.speak(translate(a.listenLang, a.hint), a.listenLang);
+          }
+        }
+        // Still waiting for this question (not answered by a tap while speaking, not restarted)?
+        if (!a.photo && pending.current === mine && my === session.current) void listenOnce(my, a.listenLang);
+      })();
     });
-  }, [guard, listenOnce]);
+  }, [add, guard, listenOnce, speaker]);
 
   const say = useCallback(async (my: number, text: string, l: Lang, extra: Partial<Bubble> = {}) => {
     guard(my);
@@ -173,7 +249,11 @@ export function VoiceAssistant() {
     speaker.stop();
     setHint(null);
     if (r.kind === "text") add("you", r.text);
-    else add("you", t("va.photoSent"), { image: URL.createObjectURL(r.file) });
+    else {
+      const url = URL.createObjectURL(r.file);
+      photoUrls.current.push(url);
+      add("you", t("va.photoSent"), { image: url });
+    }
     resolve(r);
   };
 
@@ -183,72 +263,93 @@ export function VoiceAssistant() {
     let L: Lang = uiLang;
     const tr = (key: MessageKey, vars?: Record<string, string | number>) => translate(L, key, vars);
 
-    // 1. Greeting, weather, alerts — in the current app language.
+    const name = farmer?.name?.split(" ")[0] ?? "";
+
+    // 1. Namaste first, in both languages, then straight to the language question.
+    add("bot", `${translate("hi", "va.namaste", { name })}\n${translate("en", "va.namaste", { name })}`);
+    await speaker.speak(translate("hi", "va.namaste", { name }), "hi");
+    guard(my);
+    await speaker.speak(translate("en", "va.namaste", { name }), "en");
+    guard(my);
+    let retry: MessageKey | undefined;
+    for (;;) {
+      const r = await prompt(my, {
+        listenLang: L, hint: retry, bilingual: true,
+        say: retry ? undefined : q2(translate("hi", "va.askLang"), translate("en", "va.askLang")),
+        choices: [{ label: "हिंदी", value: "हिंदी" }, { label: "English", value: "English" }],
+      });
+      const picked = r.kind === "text" ? parseLanguage(r.text) : null;
+      if (picked) {
+        L = picked;
+        relabel(picked === "hi" ? "हिंदी" : "English");
+        break;
+      }
+      retry = "va.notUnderstood";
+    }
+    setConvLang(L);
+    setLang(L);
+    await say(my, tr("va.langSet"), L);
+
+    // 2. Today's briefing in the chosen language: date, season, place, weather + tip, alerts.
+    let alerts: AlertsResponse | null = null;
+    try {
+      alerts = await queryClient.fetchQuery<AlertsResponse>({ queryKey: queryKeys.alerts, queryFn: alertsApi.list, staleTime: 5 * 60_000 });
+    } catch {
+      alerts = null;
+    }
+    guard(my);
     const date = new Date().toLocaleDateString(L === "hi" ? "hi-IN" : "en-IN", { weekday: "long", day: "numeric", month: "long" });
-    await say(my, tr("va.greet", { greeting: tr(greetingKey()), name: farmer?.name?.split(" ")[0] ?? "", date }), L);
+    const where = place.region ? regionIn(L, place.region) : tr("va.yourArea");
+    const season = alerts?.season && ["kharif", "rabi", "zaid"].includes(alerts.season) ? tr(`season.${alerts.season}` as MessageKey) : "";
+    await say(my, tr(season ? "va.today" : "va.todayNoSeason", { date, place: where, season }), L);
 
     try {
       const f = await queryClient.fetchQuery({
         queryKey: ["weather", place.lat, place.lon], queryFn: () => fetchForecast(place.lat, place.lon), staleTime: 15 * 60_000,
       });
-      const where = place.region ? regionIn(L, place.region) : tr("weather.myLocation");
       await say(my, tr("va.weather", {
         place: where, temp: Math.round(f.current.temperature_2m), sky: tr(describe(f.current.weather_code).key).toLowerCase(),
         hum: f.current.relative_humidity_2m, rain: f.daily.precipitation_probability_max[0] ?? 0,
       }), L);
+      const tip = farmTips(f)[0];
+      if (tip) await say(my, tr("va.weatherTip", { tip: tr(tip) }), L);
     } catch (e) {
       if (e instanceof Cancelled) throw e;
       await say(my, tr("va.weatherNone"), L);
     }
 
-    try {
-      const a = await queryClient.fetchQuery<AlertsResponse>({ queryKey: queryKeys.alerts, queryFn: alertsApi.list, staleTime: 5 * 60_000 });
+    if (alerts) {
+      const a = alerts;
       const admin = a.alerts.find((x) => x.source === "admin");
       if (admin) {
         const title = L === "hi" && admin.title_hi ? admin.title_hi : admin.title ?? "";
         const msg = L === "hi" && admin.message_hi ? admin.message_hi : admin.message ?? "";
         await say(my, tr("va.alertAdmin", { title, message: msg }), L);
       }
-      const outbreaks = a.alerts.filter((x) => x.source === "outbreak" && x.severity !== "low");
+      // Alerts arrive sorted by severity, so the first outbreak is the most important one.
+      const outbreaks = a.alerts.filter((x) => x.source === "outbreak");
       if (outbreaks.length) {
         const top = outbreaks[0];
-        await say(my, tr("va.alertsSome", { count: outbreaks.length, name: condIn(L, top.condition ?? "") }), L);
+        const name = condIn(L, top.condition ?? "");
+        const serious = outbreaks.filter((x) => x.severity !== "low").length;
+        const key: MessageKey = serious ? (serious === 1 ? "va.alertsOne" : "va.alertsSome") : "va.alertsLow";
+        await say(my, tr(key, { count: serious, name }), L);
         if (top.precautions?.[0]) await say(my, tr("va.alertTip", { tip: textIn(L, top.precautions[0]) }), L);
       } else if (!admin) {
         await say(my, tr("va.alertsNone"), L);
-        const s = a.seasonal[0];
-        if (s) await say(my, tr("va.season", { season: tr(`season.${a.season}` as MessageKey), name: condIn(L, s.condition ?? "") }), L);
+        const sw = a.seasonal[0];
+        if (sw && season) await say(my, tr("va.season", { season, name: condIn(L, sw.condition ?? "") }), L);
       }
-    } catch (e) {
-      if (e instanceof Cancelled) throw e;
     }
-
-    // 2. Language — asked in both, so the farmer can answer either way.
-    add("bot", `${translate("hi", "va.askLang")}\n${translate("en", "va.askLang")}`);
-    await speaker.speak(translate("hi", "va.askLang"), "hi");
-    guard(my);
-    await speaker.speak(translate("en", "va.askLang"), "en");
-    for (;;) {
-      const r = await prompt(my, {
-        listenLang: L, choices: [{ label: "हिंदी", value: "हिंदी" }, { label: "English", value: "English" }],
-      });
-      const picked = r.kind === "text" ? parseLanguage(r.text) : null;
-      if (picked) {
-        L = picked;
-        break;
-      }
-      setHint("va.notUnderstood");
-    }
-    setConvLang(L);
-    setLang(L);
-    await say(my, tr("va.langSet"), L);
 
     // 3. Crop or livestock.
     let domain: Domain;
+    retry = undefined;
     for (;;) {
-      await say(my, tr("va.askDomain"), L);
       const r = await prompt(my, {
         listenLang: L,
+        hint: retry,
+        say: retry ? undefined : q1(tr("va.askDomain"), L),
         choices: [
           { label: tr("common.crop"), value: L === "hi" ? "फ़सल" : "crop", icon: Sprout },
           { label: tr("common.livestock"), value: L === "hi" ? "पशु" : "livestock", icon: Beef },
@@ -257,18 +358,18 @@ export function VoiceAssistant() {
       const d = r.kind === "text" ? parseDomain(r.text) : null;
       if (d) {
         domain = d;
+        relabel(tr(d === "crop" ? "common.crop" : "common.livestock"));
         break;
       }
-      await say(my, tr("va.notUnderstood"), L);
+      retry = "va.notUnderstood";
     }
 
     // 4–6. Photo (+ sensor for livestock) -> run -> result. Loops on a rejected photo.
     let diagnosis: Diagnosis | null = null;
     while (!diagnosis) {
-      await say(my, tr(domain === "crop" ? "va.askPhotoCrop" : "va.askPhotoLivestock"), L);
       let file: File | null = null;
-      while (!file) {
-        const r = await prompt(my, { listenLang: L, photo: true });
+      for (let n = 0; !file; n++) {
+        const r = await prompt(my, { listenLang: L, photo: true, say: n ? undefined : q1(tr(domain === "crop" ? "va.askPhotoCrop" : "va.askPhotoLivestock"), L) });
         if (r.kind === "photo") file = r.file;
       }
       await say(my, tr("va.photoGot"), L);
@@ -277,24 +378,36 @@ export function VoiceAssistant() {
       const notes: string[] = [];
       if (domain === "livestock") {
         let temp: number | null = null;
-        await say(my, tr("va.askTemp"), L);
-        for (;;) {
-          const r = await prompt(my, { listenLang: L, freeText: true, choices: [{ label: tr("va.skip"), value: tr("va.skip") }] });
+        let tempRetry: MessageKey | undefined;
+        for (let n = 0; ; n++) {
+          const r = await prompt(my, { listenLang: L, freeText: true, hint: tempRetry, say: n ? undefined : q1(tr("va.askTemp"), L), choices: [{ label: tr("va.skip"), value: tr("va.skip") }] });
           if (r.kind !== "text") continue;
           temp = parseTemperature(r.text);
-          if (temp !== null || isSkip(r.text)) break;
-          await say(my, tr("va.tempBad"), L);
+          if (temp !== null) {
+            relabel(localizeDigits(`${temp}°C`, L));
+            break;
+          }
+          if (isSkip(r.text)) {
+            relabel(tr("va.skip"));
+            break;
+          }
+          tempRetry = "va.tempBad";
         }
         const level = async (key: MessageKey): Promise<SensorLevel> => {
-          await say(my, tr(key), L);
+          let levelRetry: MessageKey | undefined;
           for (;;) {
             const r = await prompt(my, {
               listenLang: L,
+              hint: levelRetry,
+              say: levelRetry ? undefined : q1(tr(key), L),
               choices: (["normal", "low", "very_low"] as const).map((v) => ({ label: tr(`va.level.${v}`), value: tr(`va.level.${v}`) })),
             });
             const v = r.kind === "text" ? parseLevel(r.text) : null;
-            if (v) return v;
-            await say(my, tr("va.notUnderstood"), L);
+            if (v) {
+              relabel(tr(`va.level.${v}`));
+              return v;
+            }
+            levelRetry = "va.notUnderstood";
           }
         };
         const activity = await level("va.askActivity");
@@ -303,9 +416,9 @@ export function VoiceAssistant() {
         else notes.push(`Activity ${activity.replace("_", " ")}, feed intake ${feed.replace("_", " ")}`);
       }
 
-      await say(my, tr("va.askSymptoms"), L);
-      const sym = await prompt(my, { listenLang: L, freeText: true, choices: [{ label: tr("va.skip"), value: tr("va.skip") }] });
-      if (sym.kind === "text" && !isSkip(sym.text)) notes.unshift(sym.text);
+      const sym = await prompt(my, { listenLang: L, freeText: true, say: q1(tr("va.askSymptoms"), L), choices: [{ label: tr("va.skip"), value: tr("va.skip") }] });
+      if (sym.kind === "text" && sym.text.trim().split(/\s+/).length <= 3 && isSkip(sym.text)) relabel(tr("va.skip"));
+      else if (sym.kind === "text") notes.unshift(sym.text);
 
       await say(my, tr("va.analyzing"), L);
       setThinking(true);
@@ -333,18 +446,34 @@ export function VoiceAssistant() {
     // 7. Follow-up questions (online LLM agent, KB fallback).
     let first = true;
     for (;;) {
-      await say(my, tr(first ? "va.askFollowUp" : "va.askMore"), L);
+      const q = q1(tr(first ? "va.askFollowUp" : "va.askMore"), L);
       first = false;
-      const r = await prompt(my, { listenLang: L, freeText: true, choices: [{ label: tr("va.no"), value: tr("va.no") }] });
+      const r = await prompt(my, { listenLang: L, freeText: true, say: q, choices: [{ label: tr("va.no"), value: tr("va.no") }] });
       if (r.kind !== "text") continue;
       const yn = parseYesNo(r.text);
-      if (yn === false || (r.text.trim().split(/\s+/).length <= 2 && isSkip(r.text))) break;
+      if (yn === false || (r.text.trim().split(/\s+/).length <= 2 && isSkip(r.text))) {
+        relabel(tr("va.no"));
+        break;
+      }
       if (yn === true && r.text.trim().split(/\s+/).length <= 2) continue;
       setThinking(true);
       try {
         const res = await voiceApi.ask(r.text, L, diagnosis.id);
         setThinking(false);
-        await say(my, res.answer, res.lang, { note: res.backend === "gemini" ? t("va.answerLlm") : t("va.answerKb") });
+        const note = res.backend === "gemini" ? tr("va.answerLlm") : tr("va.answerKb");
+        if (L === "hi" && res.lang !== "hi") {
+          // Stay in Hindi: use the hand-written Hindi for knowledge-base sentences when every one is known;
+          // otherwise say (in Hindi) that only English is available and show the English answer as text.
+          const parts = (res.answer_parts ?? []).map((x) => sentenceHi(x));
+          if (parts.length && parts.every(Boolean)) {
+            await say(my, parts.join(" "), "hi", { note });
+          } else {
+            add("bot", res.answer, { note });
+            await say(my, tr("va.answerEnglishOnly"), "hi");
+          }
+        } else {
+          await say(my, res.answer, res.lang, { note });
+        }
       } catch (e) {
         setThinking(false);
         if (e instanceof Cancelled) throw e;
@@ -353,7 +482,7 @@ export function VoiceAssistant() {
     }
     await say(my, tr("va.bye"), L);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the script reads fresh values through refs/args
-  }, [uiLang, farmer, place, queryClient, say, prompt, speaker, add, setLang, run, t]);
+  }, [uiLang, farmer, place, queryClient, say, prompt, speaker, add, relabel, setLang, run, t]);
 
   async function speakResult(my: number, d: Diagnosis, L: Lang, tr: (k: MessageKey, v?: Record<string, string | number>) => string) {
     const conf = localizeDigits(`${Math.round(d.confidence * 100)}%`, L);
@@ -363,7 +492,8 @@ export function VoiceAssistant() {
     let summary = textIn(L, d.summary);
     let actions = d.actions.slice(0, 3).map((a) => textIn(L, a));
     let english = false;
-    if (L === "hi" && d.route === "cloud") {
+    const isEnglish = (x: string) => !!x && !/[\u0900-\u097F]/.test(x);
+    if (L === "hi" && [summary, ...actions].some(isEnglish)) {
       try {
         const tq = await diagnosisApi.translation(d.id, "hi");
         if (tq.available) {
@@ -374,13 +504,25 @@ export function VoiceAssistant() {
         english = true;
       }
     }
+    if (english && d.kb_advice) {
+      // No machine translation: speak the verified offline advice for the same condition,
+      // which has hand-written Hindi, instead of falling back to English.
+      const kbSummary = textIn(L, d.kb_advice.summary ?? "");
+      const kbActions = (d.kb_advice.actions ?? []).filter(Boolean).slice(0, 3).map((a) => textIn(L, a));
+      if ([kbSummary, ...kbActions].filter(Boolean).every((x) => !isEnglish(x))) {
+        english = false;
+        summary = kbSummary;
+        actions = kbActions;
+        await say(my, tr("va.resultKb"), L);
+      }
+    }
     if (english) {
       await say(my, tr("va.resultEnglish"), L);
     } else {
       if (summary) await say(my, summary, L);
       if (actions.length) await say(my, tr("va.resultDo", { actions: actions.join(" ") }), L);
     }
-    if (d.expert_consultation_recommended) await say(my, tr("va.resultExpert"), L);
+    if (d.expert_consultation_recommended) await say(my, tr(d.domain === "livestock" ? "va.resultExpertLivestock" : "va.resultExpertCrop"), L);
   }
 
   const begin = () => {
@@ -389,6 +531,8 @@ export function VoiceAssistant() {
     listener.stop();
     speaker.stop();
     run.reset();
+    photoUrls.current.forEach(URL.revokeObjectURL);
+    photoUrls.current = [];
     setBubbles([]);
     setResult(null);
     setAsk(null);
@@ -401,8 +545,14 @@ export function VoiceAssistant() {
   };
 
   // Stop everything when the assistant is closed / page left.
-  useEffect(() => () => {
-    session.current++;
+  useEffect(() => {
+    // Read the refs at cleanup time: "Start over" replaces the URL list and bumps the session.
+    const sessionRef = session;
+    const urlsRef = photoUrls;
+    return () => {
+      sessionRef.current++;
+      urlsRef.current.forEach(URL.revokeObjectURL);
+    };
   }, []);
 
   const submitTyped = () => {
@@ -412,7 +562,9 @@ export function VoiceAssistant() {
     answer({ kind: "text", text: v });
   };
 
-  const mode = listener.listening ? "listening" : speaker.speaking ? "speaking" : thinking || run.state.phase === "running" ? "thinking" : "idle";
+  // Mic shows "on" for the whole time it is waiting for the farmer (not flickering between restarts).
+  const micLive = !micOff && !!ask && !ask.photo && !speaker.speaking && listener.supported;
+  const mode = micLive || listener.listening ? "listening" : speaker.speaking ? "speaking" : thinking || run.state.phase === "running" ? "thinking" : "idle";
   const talkLang = convLang;
 
   return (
@@ -434,13 +586,16 @@ export function VoiceAssistant() {
             <Badge tone={speaker.engine === "neural" ? "leaf" : speaker.engine === "browser" ? "amber" : "neutral"} className="hidden sm:inline-flex">
               {t(`va.engine.${speaker.muted ? "none" : speaker.engine}` as MessageKey)}
             </Badge>
-            <button onClick={speaker.toggleMute} title={speaker.muted ? t("va.unmute") : t("va.mute")} aria-label={speaker.muted ? t("va.unmute") : t("va.mute")}
-              className="flex size-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-2 hover:bg-paper-2">
+            <button onClick={speaker.toggleMute} title={speaker.muted ? t("va.unmute") : t("va.mute")}
+              aria-label={t("va.voiceOutput")} aria-pressed={!speaker.muted}
+              className={cn("flex size-9 items-center justify-center rounded-lg border transition-colors",
+                speaker.muted ? "border-brick/30 bg-brick-50 text-brick" : "border-line bg-surface text-ink-2 hover:bg-paper-2")}>
               {speaker.muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
             </button>
             {speaker.speaking && (
-              <button onClick={speaker.stop} title={t("va.stop")} aria-label={t("va.stop")} className="flex size-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-2 hover:bg-paper-2">
-                <Square className="size-3.5 fill-current" />
+              <button onClick={speaker.stop} title={t("va.nextHint")} aria-label={t("va.next")}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-leaf/30 bg-leaf-50 px-3 text-sm font-bold text-leaf hover:bg-leaf-100">
+                <SkipForward className="size-4" /> {t("va.next")}
               </button>
             )}
             <button onClick={begin} title={t("va.restart")} aria-label={t("va.restart")} className="flex size-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-2 hover:bg-paper-2">
@@ -538,11 +693,17 @@ export function VoiceAssistant() {
                     <form onSubmit={(e) => { e.preventDefault(); submitTyped(); }} className="flex items-center gap-2">
                       {listener.supported && (
                         <button type="button"
-                          onClick={() => (listener.listening ? listener.stop() : void listenOnce(session.current, ask.listenLang))}
-                          aria-label={listener.listening ? t("va.stop") : t("va.tapMic")} title={t("va.tapMic")}
-                          className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl text-paper transition-colors",
-                            listener.listening ? "animate-pulse bg-brick" : "bg-leaf hover:bg-leaf-700")}>
-                          {listener.listening ? <MicOff className="size-5" /> : <Mic className="size-5" />}
+                          onClick={() => toggleMic(ask.listenLang)}
+                          aria-pressed={micLive}
+                          aria-label={micLive ? t("va.micStop") : t("va.tapMic")}
+                          title={micLive ? t("va.micStop") : t("va.tapMic")}
+                          className={cn("relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors",
+                            micLive ? "bg-brick text-paper" : "border border-leaf/40 bg-leaf-50 text-leaf hover:bg-leaf-100")}>
+                          {micLive && (
+                            <motion.span className="absolute inset-0 rounded-full border-2 border-brick" animate={{ scale: [1, 1.18], opacity: [0.7, 0] }} transition={{ duration: 1.1, repeat: Infinity }} />
+                          )}
+                          <Mic className="size-5" />
+                          <span className="hidden sm:inline">{micLive ? t("va.micOn") : t("va.micOff")}</span>
                         </button>
                       )}
                       <div className="relative flex-1">

@@ -49,8 +49,12 @@ function speakWithBrowser(text: string, lang: Lang): Promise<boolean> {
     u.voice = voice;
     u.lang = voice.lang;
     u.rate = lang === "hi" ? 0.9 : 0.95;
-    u.onend = () => resolve(true);
-    u.onerror = () => resolve(true);
+    // Some browsers never fire onend (long text, tab switch): cap the wait so nothing hangs.
+    const cap = setTimeout(() => resolve(true), Math.max(8000, text.length * 140));
+    u.onend = u.onerror = () => {
+      clearTimeout(cap);
+      resolve(true);
+    };
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
   });
@@ -73,9 +77,14 @@ export function useSpeaker() {
   const abort = useRef<AbortController | null>(null);
   const neuralFailed = useRef(false);
   const token = useRef(0);
+  // Resolves whatever is playing right now. Pausing audio fires no "ended" event, so without this
+  // a stopped sentence would leave the conversation waiting forever.
+  const finish = useRef<(() => void) | null>(null);
 
   const stop = useCallback(() => {
     token.current++;
+    finish.current?.();
+    finish.current = null;
     abort.current?.abort();
     audio.current?.pause();
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -88,10 +97,21 @@ export function useSpeaker() {
     new Promise<void>((resolve) => {
       const url = URL.createObjectURL(blob);
       const el = audio.current ?? (audio.current = new Audio());
+      let cap: ReturnType<typeof setTimeout> | undefined;
       const done = () => {
+        clearTimeout(cap);
+        if (finish.current === done) finish.current = null;
         URL.revokeObjectURL(url);
-        el.onended = el.onerror = null;
+        el.onended = el.onerror = el.onloadedmetadata = null;
         resolve();
+      };
+      finish.current = done;
+      // Never wait forever on a stalled stream: clip length + a margin (60 s until it is known).
+      cap = setTimeout(done, 60_000);
+      el.onloadedmetadata = () => {
+        if (!Number.isFinite(el.duration)) return;
+        clearTimeout(cap);
+        cap = setTimeout(done, el.duration * 1000 + 3000);
       };
       el.src = url;
       el.onended = el.onerror = done;
@@ -109,19 +129,31 @@ export function useSpeaker() {
       setSpeaking(true);
       try {
         if (!neuralFailed.current) {
+          const ctrl = (abort.current = new AbortController());
+          let timedOut = false;
+          // A hung voice request used to leave the assistant on "speaking…" forever.
+          const timer = setTimeout(() => {
+            timedOut = true;
+            ctrl.abort();
+          }, 15_000);
           try {
-            abort.current = new AbortController();
-            const blob = await voiceApi.tts(clean, lang, abort.current.signal);
+            const blob = await voiceApi.tts(clean, lang, ctrl.signal);
+            clearTimeout(timer);
             if (my !== token.current) return;
             setEngine("neural");
             await playBlob(blob, my);
             return;
           } catch (e) {
-            if ((e as Error).name === "AbortError" || my !== token.current) return;
-            neuralFailed.current = true; // don't retry the server for every sentence
+            clearTimeout(timer);
+            if (my !== token.current) return;
+            if ((e as Error).name === "AbortError" && !timedOut) return; // stopped by the farmer
+            if (!timedOut) neuralFailed.current = true; // don't retry the server for every sentence
           }
         }
-        const ok = await speakWithBrowser(clean, lang);
+        const ok = await new Promise<boolean>((resolve) => {
+          finish.current = () => resolve(true);
+          void speakWithBrowser(clean, lang).then(resolve);
+        });
         if (my === token.current) setEngine(ok ? "browser" : "none");
       } finally {
         if (my === token.current) setSpeaking(false);
