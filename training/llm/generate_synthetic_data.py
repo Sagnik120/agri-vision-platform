@@ -82,7 +82,7 @@ def call_gemini_raw(payload: dict) -> dict:
 
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     resp = client.models.generate_content(
-        model=os.environ.get("GEMINI_MODEL", "gemini-2.5-flash-lite"),
+        model=os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         contents=SYSTEM_INSTRUCTIONS + "\n\n" + user_message(payload),
         config=genai.types.GenerateContentConfig(response_mime_type="application/json", temperature=0.7),
     )
