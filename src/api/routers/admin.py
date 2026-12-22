@@ -17,13 +17,13 @@ import urllib.request
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.api import alerts as region_alerts
-from src.api import diagnosis_service, translation
+from src.api import diagnosis_service, hardening, translation
 from src.api.config import PROJECT_ROOT, settings
 from src.api.security import issue_token, read_token
 from src.zone1_edge import config as zone1_config
@@ -42,15 +42,22 @@ def current_admin(creds: HTTPAuthorizationCredentials | None = Depends(_bearer))
 
 
 class AdminLogin(BaseModel):
-    username: str
-    password: str
+    username: str = Field(max_length=128)
+    password: str = Field(max_length=256)
 
 
 @router.post("/login")
-def login(body: AdminLogin) -> dict:
-    ok_user = hmac.compare_digest(body.username.strip(), settings.admin_username)
-    ok_pass = hmac.compare_digest(body.password, settings.admin_password)
+def login(body: AdminLogin, request: Request) -> dict:
+    ip = hardening.client_ip(request)
+    wait = hardening.ADMIN_LOGIN_FAILS.retry_after(ip)
+    if wait:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many failed logins. Try again later.",
+                            headers={"Retry-After": str(int(wait) + 1)})
+    # Compare bytes: compare_digest raises TypeError on non-ASCII str (a 500 instead of a 401).
+    ok_user = hmac.compare_digest(body.username.strip().encode(), settings.admin_username.encode())
+    ok_pass = hmac.compare_digest(body.password.encode(), settings.admin_password.encode())
     if not (ok_user and ok_pass):
+        hardening.ADMIN_LOGIN_FAILS.hit(ip)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Username or password is incorrect.")
     token = issue_token({"typ": "admin", "sub": settings.admin_username}, ttl=settings.admin_token_ttl_seconds)
     return {"token": token, "username": settings.admin_username}
@@ -409,13 +416,13 @@ def create_alert(body: AlertIn, _: str = Depends(current_admin)) -> dict:
     from src.zone1_edge.context.farm_context import INDIAN_REGIONS
 
     if body.region and body.region not in INDIAN_REGIONS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown region.")
+        raise HTTPException(422, "Unknown region.")
     if body.domain not in (None, "", "crop", "livestock"):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "domain must be crop or livestock.")
+        raise HTTPException(422, "domain must be crop or livestock.")
     if body.severity not in ("low", "medium", "high"):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "severity must be low, medium or high.")
+        raise HTTPException(422, "severity must be low, medium or high.")
     if not body.title.strip() or not body.message.strip():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Title and message are required.")
+        raise HTTPException(422, "Title and message are required.")
     return region_alerts.create_admin_alert(
         body.region, body.domain or None, body.severity, body.title.strip(), body.message.strip(),
         (body.title_hi or "").strip() or None, (body.message_hi or "").strip() or None, max(1, min(body.days, 90)),

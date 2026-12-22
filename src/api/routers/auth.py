@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, field_validator
+from fastapi import APIRouter, HTTPException, Request, status
+from pydantic import BaseModel, Field, field_validator
 
-from src.api import otp, repository
+from src.api import hardening, otp, repository
 from src.api.config import settings
 from src.api.security import issue_token, read_token
 from src.zone3_memory.db import auth
@@ -36,7 +36,7 @@ class PhoneIn(BaseModel):
 
 
 class OtpVerifyIn(PhoneIn):
-    code: str
+    code: str = Field(max_length=12)
 
 
 class SignupIn(BaseModel):
@@ -61,7 +61,7 @@ class SignupIn(BaseModel):
 
 
 class LoginIn(PhoneIn):
-    pin: str
+    pin: str = Field(max_length=12)
 
 
 def _session(farm_id: str) -> dict:
@@ -69,8 +69,20 @@ def _session(farm_id: str) -> dict:
     return {"token": issue_token({"typ": "session", "sub": farm_id}), "farmer": profile}
 
 
+def _too_many(retry_after: float) -> None:
+    minutes = max(1, int(retry_after // 60) + 1)
+    raise HTTPException(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        f"Too many attempts. Please wait {minutes} minute(s) and try again.",
+        headers={"Retry-After": str(int(retry_after) + 1)},
+    )
+
+
 @router.post("/otp/request")
-def request_otp(body: PhoneIn) -> dict:
+def request_otp(body: PhoneIn, request: Request) -> dict:
+    ip = hardening.client_ip(request)
+    if not hardening.OTP_REQUESTS.hit(body.phone) or not hardening.OTP_REQUESTS_PER_IP.hit(ip):
+        _too_many(max(hardening.OTP_REQUESTS.retry_after(body.phone), hardening.OTP_REQUESTS_PER_IP.retry_after(ip)))
     code = otp.issue(body.phone)
     return {
         "sent": True,
@@ -101,11 +113,19 @@ def signup(body: SignupIn) -> dict:
 
 
 @router.post("/login")
-def login(body: LoginIn) -> dict:
+def login(body: LoginIn, request: Request) -> dict:
+    ip = hardening.client_ip(request)
+    wait = max(hardening.LOGIN_FAILS_PER_PHONE.retry_after(body.phone), hardening.LOGIN_FAILS_PER_IP.retry_after(ip))
+    if wait:
+        _too_many(wait)
     farm_id = auth.login(body.phone, body.pin)
     if not farm_id:
+        # Only failures count, so a farmer who types the right PIN is never locked out by their own use.
+        hardening.LOGIN_FAILS_PER_PHONE.hit(body.phone)
+        hardening.LOGIN_FAILS_PER_IP.hit(ip)
         # Signup already reveals whether a number is registered, so saying which part is wrong leaks nothing new.
         if not repository.phone_exists(body.phone):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This number is not registered. Tap New farmer to create an account.")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong PIN for this number. Please try again.")
+    hardening.LOGIN_FAILS_PER_PHONE.reset(body.phone)
     return _session(farm_id)
