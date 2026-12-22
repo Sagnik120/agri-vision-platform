@@ -39,8 +39,32 @@ class Settings:
     admin_username: str = field(default_factory=lambda: os.environ.get("ADMIN_USERNAME", "admin"))
     admin_password: str = field(default_factory=lambda: os.environ.get("ADMIN_PASSWORD", "agrivision-admin"))
     admin_token_ttl_seconds: int = 12 * 3600
-    upload_dir: Path = PROJECT_ROOT / "results" / "api_uploads"
+    upload_dir: Path = field(default_factory=lambda: Path(
+        os.environ.get("AGRIVISION_UPLOAD_DIR") or PROJECT_ROOT / "results" / "api_uploads"))
     max_upload_bytes: int = 10 * 1024 * 1024
 
 
 settings = Settings()
+
+
+_DEFAULT_SECRET = "agrivision-dev-secret-change-me"
+_DEFAULT_ADMIN_PASSWORD = "agrivision-admin"
+
+
+def is_production() -> bool:
+    return os.environ.get("AGRIVISION_ENV", "development").strip().lower() in ("prod", "production")
+
+
+def unsafe_production_settings(s: Settings | None = None) -> list[str]:
+    """Settings that are fine for a laptop demo but must never reach production. Empty list = safe."""
+    if not is_production():
+        return []
+    s = s or settings
+    problems = []
+    if s.secret_key == _DEFAULT_SECRET or len(s.secret_key) < 32 or "change-me" in s.secret_key:
+        problems.append("AGRIVISION_API_SECRET must be set to a random value of 32+ characters")
+    if s.admin_password == _DEFAULT_ADMIN_PASSWORD or len(s.admin_password) < 12:
+        problems.append("ADMIN_PASSWORD must be changed (12+ characters)")
+    if s.demo_otp:
+        problems.append("AGRIVISION_DEMO_OTP must be false (OTP codes would be returned to the client)")
+    return problems
