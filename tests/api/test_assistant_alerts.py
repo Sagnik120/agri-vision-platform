@@ -2,7 +2,7 @@
 
 import asyncio
 import os
-import sqlite3
+from src.zone3_memory.db import engine
 
 os.environ["TRANSLATION_ENABLED"] = "false"  # never download IndicTrans2 in tests
 os.environ["GEMINI_ENABLED"] = "false"
@@ -26,7 +26,7 @@ def client(tmp_path, monkeypatch):
     db = tmp_path / "farm.db"
     monkeypatch.setattr(farm_memory, "DEFAULT_DB_PATH", db)
     farm_memory.init_db()
-    with sqlite3.connect(db) as conn:
+    with engine.connect() as conn:
         for fid, region in [("F1", "Punjab"), ("F2", "Punjab"), ("F3", "Punjab"), ("F4", "Kerala")]:
             conn.execute("INSERT INTO farm (farm_id, phone, farmer_name, location) VALUES (?,?,?,?)",
                          (fid, f"98765000{fid[-1]}0", f"Farmer {fid}", region))

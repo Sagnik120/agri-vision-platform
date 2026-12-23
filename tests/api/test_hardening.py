@@ -2,7 +2,7 @@
 
 import io
 import os
-import sqlite3
+from src.zone3_memory.db import engine
 
 os.environ["TRANSLATION_ENABLED"] = "false"
 os.environ["GEMINI_ENABLED"] = "false"
@@ -67,11 +67,11 @@ def test_pin_hash_is_salted_and_verifies():
 
 
 def test_legacy_sha256_pin_is_upgraded_on_login(client):
-    with sqlite3.connect(farm_memory.DEFAULT_DB_PATH) as conn:
+    with engine.connect() as conn:
         conn.execute("INSERT INTO farm (farm_id, phone, pin, farmer_name) VALUES (?,?,?,?)",
                      ("L1", "9876543210", hashlib.sha256(b"4321").hexdigest(), "Old"))
     assert auth_db.login("9876543210", "4321") == "L1"
-    with sqlite3.connect(farm_memory.DEFAULT_DB_PATH) as conn:
+    with engine.connect() as conn:
         stored = conn.execute("SELECT pin FROM farm WHERE farm_id='L1'").fetchone()[0]
     assert stored.startswith("pbkdf2_sha256$")
     assert auth_db.login("9876543210", "4321") == "L1"
