@@ -1,0 +1,1200 @@
+{
+ "planner": {
+  "profit_basis": "per_month_risk",
+  "n": 15,
+  "top3_hit_rate": 0.933,
+  "top1_hit_rate": 0.333,
+  "cases": [
+   {
+    "state": "Punjab",
+    "season": "rabi",
+    "irrigation": "assured",
+    "top3": [
+     "mustard",
+     "wheat",
+     "sugarcane"
+    ],
+    "expected_any": [
+     "potato",
+     "wheat"
+    ],
+    "hit": true,
+    "top1_hit": false
+   },
+   {
+    "state": "Haryana",
+    "season": "rabi",
+    "irrigation": "assured",
+    "top3": [
+     "mustard",
+     "wheat",
+     "sugarcane"
+    ],
+    "expected_any": [
+     "mustard",
+     "wheat"
+    ],
+    "hit": true,
+    "top1_hit": true
+   },
+   {
+    "state": "Rajasthan",
+    "season": "rabi",
+    "irrigation": "limited",
+    "top3": [
+     "groundnut",
+     "mustard",
+     "wheat"
+    ],
+    "expected_any": [
+     "gram",
+     "mustard",
+     "wheat"
+    ],
+    "hit": true,
+    "top1_hit": false
+   },
+   {
+    "state": "Madhya Pradesh",
+    "season": "rabi",
+    "irrigation": "limited",
+    "top3": [
+     "mustard",
+     "wheat",
+     "tomato"
+    ],
+    "expected_any": [
+     "gram",
+     "wheat"
+    ],
+    "hit": true,
+    "top1_hit": false
+   },
+   {
+    "state": "Uttar Pradesh",
+    "season": "rabi",
+    "irrigation": "assured",
+    "top3": [
+     "mustard",
+     "wheat",
+     "tomato"
+    ],
+    "expected_any": [
+     "potato",
+     "wheat"
+    ],
+    "hit": true,
+    "top1_hit": false
+   },
+   {
+    "state": "West Bengal",
+    "season": "rabi",
+    "irrigation": "assured",
+    "top3": [
+     "mustard",
+     "tomato",
+     "groundnut"
+    ],
+    "expected_any": [
+     "mustard",
+     "potato"
+    ],
+    "hit": true,
+    "top1_hit": true
+   },
+   {
+    "state": "Madhya Pradesh",
+    "season": "kharif",
+    "irrigation": "rainfed",
+    "top3": [
+     "moong",
+     "tur",
+     "bajra"
+    ],
+    "expected_any": [
+     "soybean"
+    ],
+    "hit": false,
+    "top1_hit": false
+   },
+   {
+    "state": "Maharashtra",
+    "season": "kharif",
+    "irrigation": "rainfed",
+    "top3": [
+     "moong",
+     "tur",
+     "groundnut"
+    ],
+    "expected_any": [
+     "cotton",
+     "soybean",
+     "tur"
+    ],
+    "hit": true,
+    "top1_hit": false
+   },
+   {
+    "state": "Gujarat",
+    "season": "kharif",
+    "irrigation": "limited",
+    "top3": [
+     "moong",
+     "groundnut",
+     "maize"
+    ],
+    "expected_any": [
+     "cotton",
+     "groundnut"
+    ],
+    "hit": true,
+    "top1_hit": false
+   },
+   {
+    "state": "Rajasthan",
+    "season": "kharif",
+    "irrigation": "rainfed",
+    "top3": [
+     "moong",
+     "groundnut",
+     "bajra"
+    ],
+    "expected_any": [
+     "bajra",
+     "groundnut",
+     "moong"
+    ],
+    "hit": true,
+    "top1_hit": true
+   },
+   {
+    "state": "Punjab",
+    "season": "kharif",
+    "irrigation": "assured",
+    "top3": [
+     "moong",
+     "paddy",
+     "cotton"
+    ],
+    "expected_any": [
+     "cotton",
+     "maize",
+     "paddy"
+    ],
+    "hit": true,
+    "top1_hit": false
+   },
+   {
+    "state": "West Bengal",
+    "season": "kharif",
+    "irrigation": "assured",
+    "top3": [
+     "paddy",
+     "tomato",
+     "moong"
+    ],
+    "expected_any": [
+     "paddy"
+    ],
+    "hit": true,
+    "top1_hit": true
+   },
+   {
+    "state": "Karnataka",
+    "season": "kharif",
+    "irrigation": "limited",
+    "top3": [
+     "moong",
+     "groundnut",
+     "maize"
+    ],
+    "expected_any": [
+     "groundnut",
+     "maize",
+     "tur"
+    ],
+    "hit": true,
+    "top1_hit": false
+   },
+   {
+    "state": "Telangana",
+    "season": "kharif",
+    "irrigation": "limited",
+    "top3": [
+     "groundnut",
+     "maize",
+     "tomato"
+    ],
+    "expected_any": [
+     "cotton",
+     "maize",
+     "paddy"
+    ],
+    "hit": true,
+    "top1_hit": false
+   },
+   {
+    "state": "Uttar Pradesh",
+    "season": "zaid",
+    "irrigation": "assured",
+    "top3": [
+     "moong",
+     "tomato",
+     "sugarcane"
+    ],
+    "expected_any": [
+     "moong",
+     "sugarcane"
+    ],
+    "hit": true,
+    "top1_hit": true
+   }
+  ]
+ },
+ "schemes": {
+  "n_personas": 6,
+  "recall": 1.0,
+  "precision_on_excluded": 1.0,
+  "false_eligible": 0,
+  "missed": 0,
+  "rows": [
+   {
+    "persona": {
+     "owns_land": true,
+     "land_acres": 2,
+     "age": 30,
+     "grows_crops": true,
+     "income_tax_payer": false,
+     "govt_employee": false,
+     "has_livestock": false,
+     "irrigation": "limited"
+    },
+    "eligible": [
+     "enam",
+     "kcc",
+     "pm_kisan",
+     "pm_kmy",
+     "pm_kusum",
+     "pmfby",
+     "pmksy_pdmc",
+     "soil_health_card"
+    ],
+    "missed": [],
+    "wrongly_eligible": []
+   },
+   {
+    "persona": {
+     "owns_land": true,
+     "land_acres": 12,
+     "age": 50,
+     "grows_crops": true,
+     "income_tax_payer": true,
+     "govt_employee": false,
+     "has_livestock": true,
+     "irrigation": "assured"
+    },
+    "eligible": [
+     "enam",
+     "kcc",
+     "nadcp",
+     "nlm",
+     "pm_kusum",
+     "pmfby",
+     "pmksy_pdmc",
+     "soil_health_card"
+    ],
+    "missed": [],
+    "wrongly_eligible": []
+   },
+   {
+    "persona": {
+     "owns_land": false,
+     "grows_crops": true,
+     "age": 28,
+     "has_livestock": false,
+     "income_tax_payer": false,
+     "govt_employee": false
+    },
+    "eligible": [
+     "enam",
+     "kcc",
+     "pmfby",
+     "soil_health_card"
+    ],
+    "missed": [],
+    "wrongly_eligible": []
+   },
+   {
+    "persona": {
+     "owns_land": false,
+     "grows_crops": false,
+     "has_livestock": true,
+     "age": 35
+    },
+    "eligible": [
+     "kcc",
+     "nadcp",
+     "nlm"
+    ],
+    "missed": [],
+    "wrongly_eligible": []
+   },
+   {
+    "persona": {
+     "owns_land": true,
+     "land_acres": 3,
+     "age": 45,
+     "grows_crops": true,
+     "income_tax_payer": false,
+     "govt_employee": true,
+     "irrigation": "rainfed",
+     "has_livestock": false
+    },
+    "eligible": [
+     "enam",
+     "kcc",
+     "pm_kusum",
+     "pmfby",
+     "soil_health_card"
+    ],
+    "missed": [],
+    "wrongly_eligible": []
+   },
+   {
+    "persona": {
+     "owns_land": true,
+     "land_acres": 1,
+     "age": 22,
+     "grows_crops": true,
+     "income_tax_payer": false,
+     "govt_employee": false,
+     "has_livestock": true,
+     "irrigation": "rainfed"
+    },
+    "eligible": [
+     "enam",
+     "kcc",
+     "nadcp",
+     "nlm",
+     "pm_kisan",
+     "pm_kmy",
+     "pm_kusum",
+     "pmfby",
+     "soil_health_card"
+    ],
+    "missed": [],
+    "wrongly_eligible": []
+   }
+  ]
+ },
+ "planner_ablation": {
+  "per_acre": {
+   "profit_basis": "per_acre",
+   "n": 15,
+   "top3_hit_rate": 0.8,
+   "top1_hit_rate": 0.267
+  },
+  "per_month": {
+   "profit_basis": "per_month",
+   "n": 15,
+   "top3_hit_rate": 0.867,
+   "top1_hit_rate": 0.2
+  },
+  "per_month_risk": {
+   "profit_basis": "per_month_risk",
+   "n": 15,
+   "top3_hit_rate": 0.933,
+   "top1_hit_rate": 0.333
+  }
+ },
+ "market": {
+  "snapshot_date": "2026-12-23",
+  "n_cases": 59,
+  "best_differs_from_highest_price": 0.441,
+  "best_differs_from_nearest": 0.576,
+  "gain_vs_nearest_rs_per_qtl": {
+   "median": 76,
+   "mean": 327.2,
+   "max": 1749
+  },
+  "gain_vs_highest_price_rs_per_qtl": {
+   "median": 0,
+   "mean": 105.5,
+   "max": 1700
+  },
+  "assumptions": {
+   "transport_rs_per_qtl_km": 1.0,
+   "market_charges_pct": 2.0,
+   "road_factor": 1.3
+  },
+  "cases": [
+   {
+    "crop": "wheat",
+    "state": "Uttar Pradesh",
+    "farmer_district": "Baghpat",
+    "n_markets": 10,
+    "best": "Thanabhawan APMC",
+    "highest_price": "Thanabhawan APMC",
+    "nearest": "Baraut APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 47,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "wheat",
+    "state": "Uttar Pradesh",
+    "farmer_district": "Barabanki",
+    "n_markets": 10,
+    "best": "Maudaha APMC",
+    "highest_price": "Thanabhawan APMC",
+    "nearest": "Pratapgarh APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 60,
+    "gain_vs_highest_rs_qtl": 454
+   },
+   {
+    "crop": "wheat",
+    "state": "Uttar Pradesh",
+    "farmer_district": "Basti",
+    "n_markets": 10,
+    "best": "Basti APMC",
+    "highest_price": "Thanabhawan APMC",
+    "nearest": "Basti APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 525
+   },
+   {
+    "crop": "wheat",
+    "state": "Uttar Pradesh",
+    "farmer_district": "Deoria",
+    "n_markets": 10,
+    "best": "Basti APMC",
+    "highest_price": "Thanabhawan APMC",
+    "nearest": "Basti APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 522
+   },
+   {
+    "crop": "wheat",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Bhind",
+    "n_markets": 10,
+    "best": "Bhind APMC",
+    "highest_price": "Sarangpur APMC",
+    "nearest": "Bhind APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 43
+   },
+   {
+    "crop": "wheat",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Chhatarpur",
+    "n_markets": 10,
+    "best": "Sarangpur APMC",
+    "highest_price": "Sarangpur APMC",
+    "nearest": "LavKush Nagar(Laundi) APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 76,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "wheat",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Khandwa",
+    "n_markets": 10,
+    "best": "Sarangpur APMC",
+    "highest_price": "Sarangpur APMC",
+    "nearest": "Pandhana APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 171,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "wheat",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Mandsaur",
+    "n_markets": 10,
+    "best": "Sarangpur APMC",
+    "highest_price": "Sarangpur APMC",
+    "nearest": "Shamgarh APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 140,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "potato",
+    "state": "Punjab",
+    "farmer_district": "Bhatinda",
+    "n_markets": 10,
+    "best": "Chamkaur Sahib APMC",
+    "highest_price": "Chamkaur Sahib APMC",
+    "nearest": "Malerkotla APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 28,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "potato",
+    "state": "Punjab",
+    "farmer_district": "Gurdaspur",
+    "n_markets": 10,
+    "best": "Mukerian APMC",
+    "highest_price": "Mukerian APMC",
+    "nearest": "Gurdaspur APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 461,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "potato",
+    "state": "Punjab",
+    "farmer_district": "Hoshiarpur",
+    "n_markets": 10,
+    "best": "Mukerian APMC",
+    "highest_price": "Mukerian APMC",
+    "nearest": "Mukerian APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "potato",
+    "state": "Punjab",
+    "farmer_district": "Mohali",
+    "n_markets": 10,
+    "best": "Chamkaur Sahib APMC",
+    "highest_price": "Chamkaur Sahib APMC",
+    "nearest": "Kharar APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 454,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "potato",
+    "state": "Uttar Pradesh",
+    "farmer_district": "Amroha",
+    "n_markets": 9,
+    "best": "Badayoun APMC",
+    "highest_price": "Paliakala APMC",
+    "nearest": "Amroha APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 165,
+    "gain_vs_highest_rs_qtl": 19
+   },
+   {
+    "crop": "potato",
+    "state": "Uttar Pradesh",
+    "farmer_district": "Badaun",
+    "n_markets": 9,
+    "best": "Badayoun APMC",
+    "highest_price": "Paliakala APMC",
+    "nearest": "Badayoun APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 29
+   },
+   {
+    "crop": "potato",
+    "state": "Uttar Pradesh",
+    "farmer_district": "Etah",
+    "n_markets": 9,
+    "best": "Paliakala APMC",
+    "highest_price": "Paliakala APMC",
+    "nearest": "Mainpuri APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 330,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "potato",
+    "state": "Uttar Pradesh",
+    "farmer_district": "Etawah",
+    "n_markets": 9,
+    "best": "Paliakala APMC",
+    "highest_price": "Paliakala APMC",
+    "nearest": "Etawah APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 208,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "onion",
+    "state": "Maharashtra",
+    "farmer_district": "Ahilyanagar",
+    "n_markets": 9,
+    "best": "APMC Satara ",
+    "highest_price": "APMC Nagpur ",
+    "nearest": "APMC Sangamner ",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 1046,
+    "gain_vs_highest_rs_qtl": 187
+   },
+   {
+    "crop": "onion",
+    "state": "Maharashtra",
+    "farmer_district": "Chandrapur",
+    "n_markets": 9,
+    "best": "APMC Nagpur ",
+    "highest_price": "APMC Nagpur ",
+    "nearest": "Chandrapur(Ganjwad) ",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 462,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "onion",
+    "state": "Maharashtra",
+    "farmer_district": "Dharashiv",
+    "n_markets": 9,
+    "best": "APMC Satara ",
+    "highest_price": "APMC Nagpur ",
+    "nearest": "APMC Dharashiv",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 788,
+    "gain_vs_highest_rs_qtl": 61
+   },
+   {
+    "crop": "onion",
+    "state": "Maharashtra",
+    "farmer_district": "Dhule",
+    "n_markets": 9,
+    "best": "APMC Nagpur ",
+    "highest_price": "APMC Nagpur ",
+    "nearest": "APMC Dhule ",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 888,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "onion",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Harda",
+    "n_markets": 9,
+    "best": "Harda(F&V) APMC",
+    "highest_price": "Harda(F&V) APMC",
+    "nearest": "Harda(F&V) APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "onion",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Narmadapuram",
+    "n_markets": 9,
+    "best": "Harda(F&V) APMC",
+    "highest_price": "Harda(F&V) APMC",
+    "nearest": "Harda(F&V) APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "onion",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Neemuch",
+    "n_markets": 9,
+    "best": "Harda(F&V) APMC",
+    "highest_price": "Harda(F&V) APMC",
+    "nearest": "Neemuch APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 1180,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "onion",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Ratlam",
+    "n_markets": 9,
+    "best": "Harda(F&V) APMC",
+    "highest_price": "Harda(F&V) APMC",
+    "nearest": "A lot APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 1553,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "tomato",
+    "state": "Karnataka",
+    "farmer_district": "Bengaluru",
+    "n_markets": 10,
+    "best": "Binny Mill (FF&V) Bengaluru APMC",
+    "highest_price": "Binny Mill (FF&V) Bengaluru APMC",
+    "nearest": "Binny Mill (FF&V) Bengaluru APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "tomato",
+    "state": "Karnataka",
+    "farmer_district": "Chamarajanagar",
+    "n_markets": 10,
+    "best": "Binny Mill (FF&V) Bengaluru APMC",
+    "highest_price": "Binny Mill (FF&V) Bengaluru APMC",
+    "nearest": "Chamarajanagar APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 998,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "tomato",
+    "state": "Maharashtra",
+    "farmer_district": "Ahilyanagar",
+    "n_markets": 8,
+    "best": "APMC Vai ",
+    "highest_price": "APMC Nagpur ",
+    "nearest": "APMC Rahuri ",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 262,
+    "gain_vs_highest_rs_qtl": 64
+   },
+   {
+    "crop": "tomato",
+    "state": "Maharashtra",
+    "farmer_district": "Jalgaon",
+    "n_markets": 8,
+    "best": "APMC Bhusaval ",
+    "highest_price": "APMC Nagpur ",
+    "nearest": "APMC Bhusaval ",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 108
+   },
+   {
+    "crop": "tomato",
+    "state": "Maharashtra",
+    "farmer_district": "Nagpur",
+    "n_markets": 8,
+    "best": "APMC Nagpur ",
+    "highest_price": "APMC Nagpur ",
+    "nearest": "APMC Nagpur ",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "soybean",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Chhatarpur",
+    "n_markets": 10,
+    "best": "Tikamgarh APMC",
+    "highest_price": "Piplya APMC",
+    "nearest": "LavKush Nagar(Laundi) APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 583,
+    "gain_vs_highest_rs_qtl": 438
+   },
+   {
+    "crop": "soybean",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Chhindwara",
+    "n_markets": 10,
+    "best": "Chhindwara APMC",
+    "highest_price": "Piplya APMC",
+    "nearest": "Chhindwara APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 252
+   },
+   {
+    "crop": "soybean",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Damoh",
+    "n_markets": 10,
+    "best": "Tikamgarh APMC",
+    "highest_price": "Piplya APMC",
+    "nearest": "Hata APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 1004,
+    "gain_vs_highest_rs_qtl": 311
+   },
+   {
+    "crop": "soybean",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Dewas",
+    "n_markets": 10,
+    "best": "Piplya APMC",
+    "highest_price": "Piplya APMC",
+    "nearest": "Piplya APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "soybean",
+    "state": "Maharashtra",
+    "farmer_district": "Jalgaon",
+    "n_markets": 9,
+    "best": "APMC Loha ",
+    "highest_price": "APMC Loha ",
+    "nearest": "APMC Pachora ",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 196,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "soybean",
+    "state": "Maharashtra",
+    "farmer_district": "Jalna",
+    "n_markets": 9,
+    "best": "APMC Mantha ",
+    "highest_price": "APMC Loha ",
+    "nearest": "APMC Mantha ",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 7
+   },
+   {
+    "crop": "soybean",
+    "state": "Maharashtra",
+    "farmer_district": "Nanded",
+    "n_markets": 9,
+    "best": "APMC Loha ",
+    "highest_price": "APMC Loha ",
+    "nearest": "APMC Loha ",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "mustard",
+    "state": "Rajasthan",
+    "farmer_district": "Baran",
+    "n_markets": 10,
+    "best": "Jhalarapatan APMC",
+    "highest_price": "Dausa APMC",
+    "nearest": "Sub yard Kawai Salpura",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 629,
+    "gain_vs_highest_rs_qtl": 141
+   },
+   {
+    "crop": "mustard",
+    "state": "Rajasthan",
+    "farmer_district": "Bundi",
+    "n_markets": 10,
+    "best": "Jhalarapatan APMC",
+    "highest_price": "Dausa APMC",
+    "nearest": "Keshoraipatan APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 536,
+    "gain_vs_highest_rs_qtl": 56
+   },
+   {
+    "crop": "mustard",
+    "state": "Rajasthan",
+    "farmer_district": "Dausa",
+    "n_markets": 10,
+    "best": "Dausa APMC",
+    "highest_price": "Dausa APMC",
+    "nearest": "Dausa APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "mustard",
+    "state": "Rajasthan",
+    "farmer_district": "Ganganagar",
+    "n_markets": 10,
+    "best": "Raisingh Nagar APMC",
+    "highest_price": "Dausa APMC",
+    "nearest": "Raisingh Nagar APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 1700
+   },
+   {
+    "crop": "cotton",
+    "state": "Gujarat",
+    "farmer_district": "Chhota Udaipur",
+    "n_markets": 10,
+    "best": "Manavdar APMC",
+    "highest_price": "Manavdar APMC",
+    "nearest": "Hadad     APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 433,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "cotton",
+    "state": "Gujarat",
+    "farmer_district": "Junagarh",
+    "n_markets": 10,
+    "best": "Manavdar APMC",
+    "highest_price": "Manavdar APMC",
+    "nearest": "Dhansura APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 726,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "cotton",
+    "state": "Gujarat",
+    "farmer_district": "Mehsana",
+    "n_markets": 10,
+    "best": "Manavdar APMC",
+    "highest_price": "Manavdar APMC",
+    "nearest": "Manavdar APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "cotton",
+    "state": "Gujarat",
+    "farmer_district": "Rajkot",
+    "n_markets": 10,
+    "best": "Manavdar APMC",
+    "highest_price": "Manavdar APMC",
+    "nearest": "Rajkot APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 12,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "maize",
+    "state": "Karnataka",
+    "farmer_district": "Bagalkot",
+    "n_markets": 10,
+    "best": "Bagalkot APMC",
+    "highest_price": "Chintamani APMC",
+    "nearest": "Bagalkot APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 372
+   },
+   {
+    "crop": "maize",
+    "state": "Karnataka",
+    "farmer_district": "Chamarajanagar",
+    "n_markets": 10,
+    "best": "Chintamani APMC",
+    "highest_price": "Chintamani APMC",
+    "nearest": "Gundlupet APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 460,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "maize",
+    "state": "Karnataka",
+    "farmer_district": "Chitradurga",
+    "n_markets": 10,
+    "best": "Holalkere APMC",
+    "highest_price": "Chintamani APMC",
+    "nearest": "Holalkere APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 57
+   },
+   {
+    "crop": "gram",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Damoh",
+    "n_markets": 10,
+    "best": "Damoh APMC",
+    "highest_price": "Pipariya APMC",
+    "nearest": "Damoh APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 241
+   },
+   {
+    "crop": "gram",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Harda",
+    "n_markets": 10,
+    "best": "Khirkiya APMC",
+    "highest_price": "Pipariya APMC",
+    "nearest": "Khirkiya APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 81
+   },
+   {
+    "crop": "gram",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Jabalpur",
+    "n_markets": 10,
+    "best": "Damoh APMC",
+    "highest_price": "Pipariya APMC",
+    "nearest": "Paatan APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 661,
+    "gain_vs_highest_rs_qtl": 16
+   },
+   {
+    "crop": "gram",
+    "state": "Madhya Pradesh",
+    "farmer_district": "Khandwa",
+    "n_markets": 10,
+    "best": "Harsood APMC",
+    "highest_price": "Pipariya APMC",
+    "nearest": "Harsood APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 293
+   },
+   {
+    "crop": "groundnut",
+    "state": "Gujarat",
+    "farmer_district": "Amreli",
+    "n_markets": 9,
+    "best": "Bhavnagar APMC",
+    "highest_price": "APMC HALVAD",
+    "nearest": "Savarkundla APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 1749,
+    "gain_vs_highest_rs_qtl": 97
+   },
+   {
+    "crop": "groundnut",
+    "state": "Gujarat",
+    "farmer_district": "Bhavnagar",
+    "n_markets": 9,
+    "best": "Bhavnagar APMC",
+    "highest_price": "APMC HALVAD",
+    "nearest": "Bhavnagar APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 140
+   },
+   {
+    "crop": "groundnut",
+    "state": "Gujarat",
+    "farmer_district": "Junagarh",
+    "n_markets": 9,
+    "best": "APMC HALVAD",
+    "highest_price": "APMC HALVAD",
+    "nearest": "APMC HALVAD",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "groundnut",
+    "state": "Gujarat",
+    "farmer_district": "Morbi",
+    "n_markets": 9,
+    "best": "APMC HALVAD",
+    "highest_price": "APMC HALVAD",
+    "nearest": "Morbi APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 1423,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "bajra",
+    "state": "Rajasthan",
+    "farmer_district": "Baran",
+    "n_markets": 10,
+    "best": "Baran APMC",
+    "highest_price": "Neem Ka Thana APMC",
+    "nearest": "Baran APMC",
+    "best_differs_from_highest": true,
+    "best_differs_from_nearest": false,
+    "gain_vs_nearest_rs_qtl": 0,
+    "gain_vs_highest_rs_qtl": 11
+   },
+   {
+    "crop": "bajra",
+    "state": "Rajasthan",
+    "farmer_district": "Churu",
+    "n_markets": 10,
+    "best": "Neem Ka Thana APMC",
+    "highest_price": "Neem Ka Thana APMC",
+    "nearest": "Sadulpur APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 551,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "bajra",
+    "state": "Rajasthan",
+    "farmer_district": "Jaipur",
+    "n_markets": 10,
+    "best": "Neem Ka Thana APMC",
+    "highest_price": "Neem Ka Thana APMC",
+    "nearest": "Jaipur (Grain) APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 689,
+    "gain_vs_highest_rs_qtl": 0
+   },
+   {
+    "crop": "bajra",
+    "state": "Rajasthan",
+    "farmer_district": "Jhunjhunu",
+    "n_markets": 10,
+    "best": "Neem Ka Thana APMC",
+    "highest_price": "Neem Ka Thana APMC",
+    "nearest": "Nawalgarh APMC",
+    "best_differs_from_highest": false,
+    "best_differs_from_nearest": true,
+    "gain_vs_nearest_rs_qtl": 335,
+    "gain_vs_highest_rs_qtl": 0
+   }
+  ]
+ }
+}
