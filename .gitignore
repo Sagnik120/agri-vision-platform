@@ -41,11 +41,12 @@ results/zone2/llm_data/
 results/zone2/llm_compare/
 
 # Photos + diagnosis sidecars saved by the web API (src/api)
-results/api_uploads/
-results/tts_cache/
 
 # ./demo.sh logs
 results/demo_logs/
 
 # Evaluation images fetched by eval/fetch_eval_data.py (re-downloadable, not committed)
 data/
+
+# Runtime state (DB, uploads, TTS cache)
+var/
