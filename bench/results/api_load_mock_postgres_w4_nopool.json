@@ -1,0 +1,91 @@
+{
+ "meta": {
+  "expert_mode": "mock",
+  "uvicorn_workers": 4,
+  "runs": 3,
+  "duration_s": 12.0,
+  "db": "postgres",
+  "machine": "arm64 Darwin",
+  "advisory_backend": "mock (no network)"
+ },
+ "results": {
+  "saathi/steady": {
+   "users": 8,
+   "requests_per_run": [
+    3573,
+    2787,
+    2739
+   ],
+   "rps": 231.9,
+   "p50_ms": 33.9,
+   "p95_ms": 41.6,
+   "p99_ms": 50.8,
+   "error_rate": 0.0
+  },
+  "saathi/spike": {
+   "users": 32,
+   "requests_per_run": [
+    1214,
+    1222,
+    1291
+   ],
+   "rps": 199.3,
+   "p50_ms": 53.2,
+   "p95_ms": 670.3,
+   "p99_ms": 1338.6,
+   "error_rate": 0.0
+  },
+  "diagnose/steady": {
+   "users": 8,
+   "requests_per_run": [
+    921,
+    1564,
+    1412
+   ],
+   "rps": 117.1,
+   "p50_ms": 59.7,
+   "p95_ms": 88.1,
+   "p99_ms": 102.6,
+   "error_rate": 0.0
+  },
+  "diagnose/spike": {
+   "users": 32,
+   "requests_per_run": [
+    798,
+    801,
+    846
+   ],
+   "rps": 130.9,
+   "p50_ms": 228.6,
+   "p95_ms": 445.0,
+   "p99_ms": 487.5,
+   "error_rate": 0.0
+  },
+  "tracker/steady": {
+   "users": 8,
+   "requests_per_run": [
+    9050,
+    11125,
+    10840
+   ],
+   "rps": 902.9,
+   "p50_ms": 8.1,
+   "p95_ms": 13.5,
+   "p99_ms": 18.9,
+   "error_rate": 0.0
+  },
+  "tracker/spike": {
+   "users": 32,
+   "requests_per_run": [
+    2123,
+    2126,
+    2152
+   ],
+   "rps": 350.7,
+   "p50_ms": 51.1,
+   "p95_ms": 290.9,
+   "p99_ms": 437.2,
+   "error_rate": 0.0
+  }
+ }
+}
