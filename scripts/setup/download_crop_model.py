@@ -9,8 +9,8 @@ Prerequisites (see README.md "Setup" section):
                                     # (log in with your account: Sagnik120)
 
 Usage:
-    python setup/download_crop_model.py
-    python setup/download_crop_model.py --repo linkanjarad/mobilenet_v2_1.0_224-plant-disease-identification
+    python scripts/setup/download_crop_model.py
+    python scripts/setup/download_crop_model.py --repo linkanjarad/mobilenet_v2_1.0_224-plant-disease-identification
 
 This tries each candidate in config.CROP_MODEL_CANDIDATES in order and stops
 at the first one that downloads successfully, saving it to
@@ -22,7 +22,7 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.zone1_edge import config
 
@@ -72,7 +72,7 @@ def main():
             return
     print("\n❌ All candidate crop models failed to download/verify.")
     print("   The pipeline will keep using the MOCK predictor until this is fixed.")
-    print("   Try: python setup/download_crop_model.py --repo <your-own-hf-model-id>")
+    print("   Try: python scripts/setup/download_crop_model.py --repo <your-own-hf-model-id>")
     sys.exit(1)
 
 

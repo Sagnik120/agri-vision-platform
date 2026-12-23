@@ -10,15 +10,15 @@ repo isn't available, it falls back to a general vision backbone
 clearly relabel classes in local_advisories.json".
 
 Usage:
-    python setup/download_livestock_model.py
-    python setup/download_livestock_model.py --repo <your-own-hf-model-id>
+    python scripts/setup/download_livestock_model.py
+    python scripts/setup/download_livestock_model.py --repo <your-own-hf-model-id>
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.zone1_edge import config
 
