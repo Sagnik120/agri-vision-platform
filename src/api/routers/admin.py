@@ -11,7 +11,6 @@ import hmac
 import io
 import os
 import platform
-import sqlite3
 import time
 import urllib.request
 from collections import Counter, defaultdict
@@ -27,7 +26,7 @@ from src.api import diagnosis_service, hardening, translation
 from src.api.config import PROJECT_ROOT, settings
 from src.api.security import issue_token, read_token
 from src.zone1_edge import config as zone1_config
-from src.zone3_memory.db import farm_memory
+from src.zone3_memory.db import engine, farm_memory
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 _bearer = HTTPBearer(auto_error=False)
@@ -67,10 +66,8 @@ def login(body: AdminLogin, request: Request) -> dict:
 # Data access
 # ---------------------------------------------------------------------------
 
-def _connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(farm_memory.DEFAULT_DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+def _connect():
+    return engine.connect()
 
 
 _ALL_CHECKS_SQL = """

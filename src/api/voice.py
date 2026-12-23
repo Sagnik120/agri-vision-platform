@@ -29,7 +29,7 @@ VOICES = {
 }
 # Hindi has a slower natural cadence; a touch slower overall helps first-time listeners.
 _RATE = {"hi": "-6%", "en": "-4%"}
-TTS_CACHE_DIR = PROJECT_ROOT / "results" / "tts_cache"
+TTS_CACHE_DIR = PROJECT_ROOT / "var" / "tts_cache"
 MAX_TTS_CHARS = 1500
 TTS_TIMEOUT_S = float(os.environ.get("TTS_TIMEOUT_S", "12"))
 _DEVANAGARI = re.compile(r"[ऀ-ॿ]")
