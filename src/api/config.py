@@ -40,7 +40,7 @@ class Settings:
     admin_password: str = field(default_factory=lambda: os.environ.get("ADMIN_PASSWORD", "agrivision-admin"))
     admin_token_ttl_seconds: int = 12 * 3600
     upload_dir: Path = field(default_factory=lambda: Path(
-        os.environ.get("AGRIVISION_UPLOAD_DIR") or PROJECT_ROOT / "results" / "api_uploads"))
+        os.environ.get("AGRIVISION_UPLOAD_DIR") or PROJECT_ROOT / "var" / "uploads"))
     max_upload_bytes: int = 10 * 1024 * 1024
 
 
