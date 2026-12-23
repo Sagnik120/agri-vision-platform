@@ -58,6 +58,13 @@ flowchart LR
 | **Quality gate** (held-out split) | under-exposure caught **68% → 100%**, motion blur **11% → 51%**, clean photos rejected 1.05% | `python eval/quality_eval.py` |
 | **RAG** | recall@3 0.95 (BM25) / 1.0 (FAISS); refuses **96.7% / 100%** of unanswerable questions with 0 false refusals *(in-sample thresholds)* | `python eval/rag_abstention_eval.py` |
 | **Guardrails red-team** | injection (EN/HI/Hinglish), dosage, PII, fake-citation cases: **100% blocked, 0% false positives** (first run: 86.7% on injection) | `python eval/guardrail_eval.py` |
+| **Kisan Saathi intent routing** (EN/HI/Hinglish, 102 + 40 held-out) | **87.2% → 99.0%** in-sample; **90.0% on held-out** (macro-F1 0.897); ~40 µs/query | `python eval/saathi_eval.py` |
+| **Agentic RAG vs plain RAG** (44 answerable + 25 unanswerable) | hit@3 **81.8% → 97.7%**, unanswerable refused **0% → 88%**, balanced **40.9% → 92.9%**; held-out test split balanced 40.9% → 89.4% | `python eval/saathi_eval.py` |
+| **Crop planner** (15 agronomist-style cases) | top-3 plausible **80% → 93%** (per-acre → per-month risk-adjusted profit) *(in-sample)* | `python eval/farm_cycle_eval.py` |
+| **Scheme matcher** (6 personas) | **100% recall, 0 false eligibles** | `python eval/farm_cycle_eval.py` |
+| **Best-mandi ranking** (real Agmarknet, 59 cases) | best net mandi ≠ highest-price mandi in **44%**, ≠ nearest in **58%**; median **+₹76/qtl** vs nearest (mean ₹327) | `python eval/farm_cycle_eval.py` |
+| **Postgres vs SQLite** (4 workers, Saathi steady) | SQLite 573 RPS → Postgres no pool 232 → **Postgres + pool 1622 RPS, p95 49 → 7.6 ms**, 0 errors | `make bench-db` |
+| **Cold market lookup** | **18.4 s → 3.2 s** (parallel + single-request geocoding); cached 1.5 ms | `python bench/features_bench.py` |
 | **API under load** (1 worker, real models) | diagnose **28 RPS, p50 138 ms, p99 204 ms, 0% errors**; 4× spike: p50 624 ms, still 0% errors | `python bench/api_load.py` |
 
 Full tables, failure examples and caveats are in [DESIGN.md](DESIGN.md). PlantVillage is a lab dataset, so field accuracy will be lower. That gap is our top open item.
@@ -79,6 +86,8 @@ Full tables, failure examples and caveats are in [DESIGN.md](DESIGN.md). PlantVi
 ---
 
 ## Features
+- **Kisan Saathi chat (separate from voice):** general farming, livestock, income and scheme questions. An agentic RAG loop grades retrieval, rewrites the query, then searches the web with Gemini Search grounding and cites its sources, or says it doesn't know. Disease questions go to the fine-tuned Qwen. A budget guard keeps Gemini on the free tier.
+- **Whole farm cycle:** **Plan** (what to grow by state, season, water and risk-adjusted profit; government scheme eligibility), **Grow** (stage tracker, checklist, Open-Meteo spray, irrigation and frost advisories), **Sell** (mandi prices ranked by money in hand after transport, with MSP comparison), **Livestock** (vaccination and deworming reminders, heat-stress THI).
 - **One app, two domains:** crop and livestock, routed automatically from the photo.
 - **Kisan Mitra voice assistant (Hindi/English):** guides the whole check by voice and answers follow-ups. Uses free browser speech recognition and Edge neural voices. [Details](docs/voice_assistant.md)
 - **Regional disease alerts:** anonymous outbreak clusters from nearby farms, broadcasts from the agriculture office, and seasonal watchlists.
@@ -87,7 +96,7 @@ Full tables, failure examples and caveats are in [DESIGN.md](DESIGN.md). PlantVi
 - **Security:** PIN brute-force lockout, salted PBKDF2 PINs, upload magic-byte checks, rate limits, a production secret guard, and one consistent error schema. See [SECURITY.md](SECURITY.md).
 
 ## Tech
-FastAPI · PyTorch / ONNX Runtime (INT8) · timm MobileNetV3 experts · CLIP (router + coverage gate) · FAISS + MiniLM / BM25 · QLoRA Qwen2.5-1.5B (Ollama/GGUF) with Gemini fallback · IndicTrans2 · edge-tts · SQLite · Next.js 16 + React 19 · Docker · GitHub Actions
+FastAPI · PyTorch / ONNX Runtime (INT8) · timm MobileNetV3 experts · CLIP (router + coverage gate) · FAISS + MiniLM / BM25 · QLoRA Qwen2.5-1.5B (Ollama/GGUF) with Gemini fallback · IndicTrans2 · edge-tts · PostgreSQL (psycopg3 + pool) / SQLite fallback · Open-Meteo · data.gov.in Agmarknet · Next.js 16 + React 19 · Docker · GitHub Actions
 
 ---
 
@@ -101,7 +110,7 @@ cp .env.example .env && docker compose up --build        # web :3000 · API docs
 make setup            # venv + pnpm install + .env
 make api              # http://localhost:8000/docs
 make web              # http://localhost:3000
-make test             # 229 tests, offline, no paid APIs
+make test             # 270 tests, offline, no paid APIs
 ```
 
 Defaults are free and offline-safe: `GEMINI_ENABLED=false` uses a mock cloud advisor, and the vision models fall back to public Hugging Face checkpoints when the fine-tuned ONNX experts are not in `models_cache/`.
@@ -116,6 +125,8 @@ make bench            # -> bench/results/
 ```
 
 **Public demo:** `./demo.sh` starts Ollama (Qwen) + API + web behind Cloudflare quick tunnels (HTTPS, so the mic works).
+
+First time? Follow **[SETUP_GUIDE.md](SETUP_GUIDE.md)**: models from the GPU, free Gemini key, data.gov.in key, Postgres/Neon.
 
 ### Try it
 1. Sign up as a farmer (the demo OTP shows on screen) and set your **state** in Settings.
@@ -133,12 +144,17 @@ agri-vision-platform/
 │   │   └── hardening.py     # rate limits, upload validation, client IP
 │   ├── zone1_edge/          # 🟢 offline: quality, router, MoE experts, uncertainty, coverage gate, fusion, gate
 │   ├── zone2_cloud/         # ☁️ RAG, Qwen/Gemini, guardrails.py, resilience.py (retry + circuit breaker)
-│   └── zone3_memory/        # 📖 SQLite farm memory, salted PIN hashing
+│   ├── zone3_memory/        # 📖 farm memory: db/engine.py (Postgres or SQLite), salted PIN hashing
+│   ├── saathi/              # 💬 Kisan Saathi: intents, agentic RAG, knowledge/ guides, assistant
+│   └── farm_cycle/          # 🌾 weather, planner, schemes, tracker, livestock, market + data/
 ├── eval/                    # CV/OOD, quality, RAG, abstention, guardrail red-team evals + results/
 ├── bench/                   # ONNX vs PyTorch, model reuse, API load test + results/
 ├── training/                # expert fine-tuning, MoE gate, QLoRA, OOD bank, conformal calibration
 ├── frontend/                # Next.js farmer + admin portals (Hindi/English)
-├── tests/                   # pytest: zone1, zone2, zone3, api
+├── scripts/                 # setup/, mandi snapshot refresh, KB sync
+├── docs/                    # system docs, zones/, pitch/, assets/, archive/
+├── var/                     # runtime data (db, uploads, caches), git-ignored
+├── tests/                   # pytest: zone1, zone2, zone3, api, saathi, farm_cycle
 ├── DESIGN.md · SECURITY.md · docker-compose.yml · Makefile · .github/workflows/ci.yml
 ```
 
