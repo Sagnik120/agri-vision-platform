@@ -18,8 +18,8 @@ from fastapi.responses import JSONResponse  # noqa: E402
 
 from src.api import translation  # noqa: E402
 from src.api.config import settings, unsafe_production_settings  # noqa: E402
-from src.api.routers import admin, assistant, auth, diagnoses, farm, meta  # noqa: E402
-from src.zone3_memory.db import farm_memory  # noqa: E402
+from src.api.routers import admin, assistant, auth, diagnoses, farm, farm_cycle, meta, saathi  # noqa: E402
+from src.zone3_memory.db import engine, farm_memory  # noqa: E402
 
 logger = logging.getLogger("agrivision")
 
@@ -45,10 +45,12 @@ async def lifespan(_: FastAPI):
         # Fail closed: a production deploy with demo secrets would let anyone forge sessions / log in as admin.
         raise RuntimeError("Refusing to start in production with unsafe settings: " + "; ".join(problems))
     farm_memory.init_db()
+    logger.info("Database: %s", engine.describe())
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     translation.warm_up()
     _warn_missing_experts()
     yield
+    engine.close_pools()
 
 
 app = FastAPI(
@@ -131,7 +133,8 @@ async def unhandled_error(request: Request, exc: Exception):
     return _error(request, 500, "internal_error", "Something went wrong. Please try again.")
 
 
-for r in (meta.router, auth.router, farm.router, diagnoses.router, assistant.router, admin.router):
+for r in (meta.router, auth.router, farm.router, diagnoses.router, assistant.router, admin.router,
+          farm_cycle.router, saathi.router):
     app.include_router(r, prefix="/api/v1")
 
 
