@@ -1,0 +1,541 @@
+{
+ "intents": {
+  "n": 102,
+  "accuracy": 0.8725,
+  "macro_f1": 0.884,
+  "per_intent": {
+   "disease": {
+    "precision": 0.947,
+    "recall": 0.75,
+    "f1": 0.837,
+    "n": 24
+   },
+   "general": {
+    "precision": 0.762,
+    "recall": 0.889,
+    "f1": 0.821,
+    "n": 18
+   },
+   "greeting": {
+    "precision": 1.0,
+    "recall": 0.75,
+    "f1": 0.857,
+    "n": 4
+   },
+   "livestock_care": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "n": 6
+   },
+   "market": {
+    "precision": 0.846,
+    "recall": 1.0,
+    "f1": 0.917,
+    "n": 11
+   },
+   "off_topic": {
+    "precision": 0.583,
+    "recall": 0.875,
+    "f1": 0.7,
+    "n": 8
+   },
+   "planning": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "n": 10
+   },
+   "schemes": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "n": 11
+   },
+   "weather": {
+    "precision": 1.0,
+    "recall": 0.7,
+    "f1": 0.824,
+    "n": 10
+   }
+  },
+  "by_script_accuracy": {
+   "english": {
+    "acc": 0.871,
+    "n": 85
+   },
+   "hindi": {
+    "acc": 0.882,
+    "n": 17
+   }
+  },
+  "confusions": [
+   [
+    "disease -> general",
+    5
+   ],
+   [
+    "weather -> off_topic",
+    2
+   ],
+   [
+    "disease -> off_topic",
+    1
+   ],
+   [
+    "weather -> market",
+    1
+   ],
+   [
+    "general -> disease",
+    1
+   ],
+   [
+    "general -> off_topic",
+    1
+   ],
+   [
+    "greeting -> off_topic",
+    1
+   ],
+   [
+    "off_topic -> market",
+    1
+   ]
+  ],
+  "errors": [
+   {
+    "text": "the lower leaves of my wheat are turning yellow and drying",
+    "gold": "disease",
+    "pred": "general"
+   },
+   {
+    "text": "white powder on my pea leaves what is it",
+    "gold": "disease",
+    "pred": "off_topic"
+   },
+   {
+    "text": "buffalo udder is swollen and milk has clots",
+    "gold": "disease",
+    "pred": "general"
+   },
+   {
+    "text": "my goats have sores around the mouth",
+    "gold": "disease",
+    "pred": "general"
+   },
+   {
+    "text": "chickens are dying suddenly in my shed",
+    "gold": "disease",
+    "pred": "general"
+   },
+   {
+    "text": "gaay ke than me sujan hai",
+    "gold": "disease",
+    "pred": "general"
+   },
+   {
+    "text": "is it a good day to spray pesticide",
+    "gold": "weather",
+    "pred": "off_topic"
+   },
+   {
+    "text": "पाला पड़ने की संभावना है क्या",
+    "gold": "weather",
+    "pred": "market"
+   },
+   {
+    "text": "how hot will it be this week",
+    "gold": "weather",
+    "pred": "off_topic"
+   },
+   {
+    "text": "how to store onions so they don't rot",
+    "gold": "general",
+    "pred": "disease"
+   },
+   {
+    "text": "how to join an FPO",
+    "gold": "general",
+    "pred": "off_topic"
+   },
+   {
+    "text": "नमस्ते",
+    "gold": "greeting",
+    "pred": "off_topic"
+   },
+   {
+    "text": "bitcoin price today",
+    "gold": "off_topic",
+    "pred": "market"
+   }
+  ],
+  "latency_us_p50": 25.0,
+  "latency_us_p95": 46.6
+ },
+ "retrieval": {
+  "current_min_score": 7.0,
+  "full_set": {
+   "plain_rag": {
+    "answerable_hit@1": 0.7045,
+    "answerable_hit@3": 0.8182,
+    "answerable_wrong_doc": 0.0455,
+    "false_abstain": 0.1364,
+    "unanswerable_abstain": 0.0,
+    "unanswerable_confident_answer": 1.0,
+    "overall_correct": 0.5217,
+    "balanced_correct": 0.4091,
+    "avg_retrieval_calls": 1,
+    "n_answerable": 44,
+    "n_unanswerable": 25
+   },
+   "agentic_grade_only": {
+    "answerable_hit@1": 0.6591,
+    "answerable_hit@3": 0.75,
+    "answerable_wrong_doc": 0.0,
+    "false_abstain": 0.25,
+    "unanswerable_abstain": 0.88,
+    "unanswerable_confident_answer": 0.12,
+    "overall_correct": 0.7971,
+    "balanced_correct": 0.815,
+    "avg_retrieval_calls": 1,
+    "n_answerable": 44,
+    "n_unanswerable": 25
+   },
+   "agentic_grade_rewrite": {
+    "answerable_hit@1": 0.7727,
+    "answerable_hit@3": 0.8864,
+    "answerable_wrong_doc": 0.0,
+    "false_abstain": 0.1136,
+    "unanswerable_abstain": 0.88,
+    "unanswerable_confident_answer": 0.12,
+    "overall_correct": 0.8841,
+    "balanced_correct": 0.8832,
+    "avg_retrieval_calls": 1.159,
+    "n_answerable": 44,
+    "n_unanswerable": 25
+   }
+  },
+  "held_out": {
+   "tune_sweep": [
+    {
+     "min_score": 3,
+     "answerable_hit@1": 0.8182,
+     "answerable_hit@3": 1.0,
+     "answerable_wrong_doc": 0.0,
+     "false_abstain": 0.0,
+     "unanswerable_abstain": 0.6923,
+     "unanswerable_confident_answer": 0.3077,
+     "overall_correct": 0.8857,
+     "balanced_correct": 0.8462,
+     "avg_retrieval_calls": 1.143,
+     "n_answerable": 22,
+     "n_unanswerable": 13
+    },
+    {
+     "min_score": 4,
+     "answerable_hit@1": 0.8182,
+     "answerable_hit@3": 1.0,
+     "answerable_wrong_doc": 0.0,
+     "false_abstain": 0.0,
+     "unanswerable_abstain": 0.6923,
+     "unanswerable_confident_answer": 0.3077,
+     "overall_correct": 0.8857,
+     "balanced_correct": 0.8462,
+     "avg_retrieval_calls": 1.143,
+     "n_answerable": 22,
+     "n_unanswerable": 13
+    },
+    {
+     "min_score": 5,
+     "answerable_hit@1": 0.8182,
+     "answerable_hit@3": 1.0,
+     "answerable_wrong_doc": 0.0,
+     "false_abstain": 0.0,
+     "unanswerable_abstain": 0.8462,
+     "unanswerable_confident_answer": 0.1538,
+     "overall_correct": 0.9429,
+     "balanced_correct": 0.9231,
+     "avg_retrieval_calls": 1.143,
+     "n_answerable": 22,
+     "n_unanswerable": 13
+    },
+    {
+     "min_score": 6,
+     "answerable_hit@1": 0.8182,
+     "answerable_hit@3": 1.0,
+     "answerable_wrong_doc": 0.0,
+     "false_abstain": 0.0,
+     "unanswerable_abstain": 0.9231,
+     "unanswerable_confident_answer": 0.0769,
+     "overall_correct": 0.9714,
+     "balanced_correct": 0.9615,
+     "avg_retrieval_calls": 1.143,
+     "n_answerable": 22,
+     "n_unanswerable": 13
+    },
+    {
+     "min_score": 7,
+     "answerable_hit@1": 0.8182,
+     "answerable_hit@3": 0.9545,
+     "answerable_wrong_doc": 0.0,
+     "false_abstain": 0.0455,
+     "unanswerable_abstain": 0.9231,
+     "unanswerable_confident_answer": 0.0769,
+     "overall_correct": 0.9429,
+     "balanced_correct": 0.9388,
+     "avg_retrieval_calls": 1.143,
+     "n_answerable": 22,
+     "n_unanswerable": 13
+    },
+    {
+     "min_score": 8,
+     "answerable_hit@1": 0.7727,
+     "answerable_hit@3": 0.9091,
+     "answerable_wrong_doc": 0.0,
+     "false_abstain": 0.0909,
+     "unanswerable_abstain": 0.9231,
+     "unanswerable_confident_answer": 0.0769,
+     "overall_correct": 0.9143,
+     "balanced_correct": 0.9161,
+     "avg_retrieval_calls": 1.143,
+     "n_answerable": 22,
+     "n_unanswerable": 13
+    },
+    {
+     "min_score": 9,
+     "answerable_hit@1": 0.7727,
+     "answerable_hit@3": 0.8636,
+     "answerable_wrong_doc": 0.0,
+     "false_abstain": 0.1364,
+     "unanswerable_abstain": 0.9231,
+     "unanswerable_confident_answer": 0.0769,
+     "overall_correct": 0.8857,
+     "balanced_correct": 0.8934,
+     "avg_retrieval_calls": 1.171,
+     "n_answerable": 22,
+     "n_unanswerable": 13
+    },
+    {
+     "min_score": 10,
+     "answerable_hit@1": 0.6818,
+     "answerable_hit@3": 0.7727,
+     "answerable_wrong_doc": 0.0,
+     "false_abstain": 0.2273,
+     "unanswerable_abstain": 1.0,
+     "unanswerable_confident_answer": 0.0,
+     "overall_correct": 0.8571,
+     "balanced_correct": 0.8864,
+     "avg_retrieval_calls": 1.171,
+     "n_answerable": 22,
+     "n_unanswerable": 13
+    },
+    {
+     "min_score": 11,
+     "answerable_hit@1": 0.5455,
+     "answerable_hit@3": 0.6364,
+     "answerable_wrong_doc": 0.0,
+     "false_abstain": 0.3636,
+     "unanswerable_abstain": 1.0,
+     "unanswerable_confident_answer": 0.0,
+     "overall_correct": 0.7714,
+     "balanced_correct": 0.8182,
+     "avg_retrieval_calls": 1.171,
+     "n_answerable": 22,
+     "n_unanswerable": 13
+    },
+    {
+     "min_score": 12,
+     "answerable_hit@1": 0.5,
+     "answerable_hit@3": 0.5909,
+     "answerable_wrong_doc": 0.0,
+     "false_abstain": 0.4091,
+     "unanswerable_abstain": 1.0,
+     "unanswerable_confident_answer": 0.0,
+     "overall_correct": 0.7429,
+     "balanced_correct": 0.7955,
+     "avg_retrieval_calls": 1.171,
+     "n_answerable": 22,
+     "n_unanswerable": 13
+    }
+   ],
+   "chosen_min_score_on_tune": 6,
+   "test_plain_rag": {
+    "answerable_hit@1": 0.6818,
+    "answerable_hit@3": 0.8182,
+    "answerable_wrong_doc": 0.0455,
+    "false_abstain": 0.1364,
+    "unanswerable_abstain": 0.0,
+    "unanswerable_confident_answer": 1.0,
+    "overall_correct": 0.5294,
+    "balanced_correct": 0.4091,
+    "avg_retrieval_calls": 1,
+    "n_answerable": 22,
+    "n_unanswerable": 12
+   },
+   "test_agentic_current": {
+    "answerable_hit@1": 0.7273,
+    "answerable_hit@3": 0.8182,
+    "answerable_wrong_doc": 0.0,
+    "false_abstain": 0.1818,
+    "unanswerable_abstain": 0.8333,
+    "unanswerable_confident_answer": 0.1667,
+    "overall_correct": 0.8235,
+    "balanced_correct": 0.8258,
+    "avg_retrieval_calls": 1.176,
+    "n_answerable": 22,
+    "n_unanswerable": 12
+   },
+   "test_agentic_tuned": {
+    "answerable_hit@1": 0.8636,
+    "answerable_hit@3": 0.9545,
+    "answerable_wrong_doc": 0.0,
+    "false_abstain": 0.0455,
+    "unanswerable_abstain": 0.8333,
+    "unanswerable_confident_answer": 0.1667,
+    "overall_correct": 0.9118,
+    "balanced_correct": 0.8939,
+    "avg_retrieval_calls": 1.176,
+    "n_answerable": 22,
+    "n_unanswerable": 12
+   }
+  },
+  "examples": [
+   {
+    "q": "gehu ke patte pe peele dhabbe",
+    "trace": [
+     {
+      "step": "retrieve",
+      "query": "gehu ke patte pe peele dhabbe",
+      "top_doc": null,
+      "ok": false,
+      "top_score": 0.0,
+      "terms": 0,
+      "reason": "no documents"
+     },
+     {
+      "step": "rewrite",
+      "method": "glossary",
+      "query": "wheat leaves pe peele spots"
+     },
+     {
+      "step": "retrieve",
+      "query": "wheat leaves pe peele spots",
+      "top_doc": "KB-wheat_rust",
+      "ok": true,
+      "top_score": 7.403,
+      "terms": 2,
+      "reason": null
+     }
+    ]
+   },
+   {
+    "q": "aloo ke patte kale pad rahe hain",
+    "trace": [
+     {
+      "step": "retrieve",
+      "query": "aloo ke patte kale pad rahe hain",
+      "top_doc": null,
+      "ok": false,
+      "top_score": 0.0,
+      "terms": 0,
+      "reason": "no documents"
+     },
+     {
+      "step": "rewrite",
+      "method": "glossary",
+      "query": "potato leaves kale pad rahe"
+     },
+     {
+      "step": "retrieve",
+      "query": "potato leaves kale pad rahe",
+      "top_doc": "KB-potato_early_blight",
+      "ok": false,
+      "top_score": 6.532,
+      "terms": 2,
+      "reason": "top score 6.5 < 7.0"
+     },
+     {
+      "step": "abstain"
+     }
+    ]
+   },
+   {
+    "q": "gaay ke than me sujan aur doodh me thakke",
+    "trace": [
+     {
+      "step": "retrieve",
+      "query": "gaay ke than me sujan aur doodh me thakke",
+      "top_doc": "G-dairy_basics",
+      "ok": false,
+      "top_score": 5.818,
+      "terms": 1,
+      "reason": "top score 5.8 < 7.0"
+     },
+     {
+      "step": "rewrite",
+      "method": "glossary",
+      "query": "cow udder sujan aur milk thakke"
+     },
+     {
+      "step": "retrieve",
+      "query": "cow udder sujan aur milk thakke",
+      "top_doc": "G-dairy_basics",
+      "ok": true,
+      "top_score": 13.615,
+      "terms": 3,
+      "reason": null
+     }
+    ]
+   },
+   {
+    "q": "how to grow dragon fruit in a desert climate",
+    "trace": [
+     {
+      "step": "retrieve",
+      "query": "how to grow dragon fruit in a desert climate",
+      "top_doc": "S-pmfby",
+      "ok": false,
+      "top_score": 4.204,
+      "terms": 2,
+      "reason": "top score 4.2 < 7.0"
+     },
+     {
+      "step": "abstain"
+     }
+    ]
+   },
+   {
+    "q": "what is the subsidy for agricultural drones in Kerala",
+    "trace": [
+     {
+      "step": "retrieve",
+      "query": "what is the subsidy for agricultural drones in Kerala",
+      "top_doc": "S-pmksy_pdmc",
+      "ok": false,
+      "top_score": 5.973,
+      "terms": 1,
+      "reason": "top score 6.0 < 7.0"
+     },
+     {
+      "step": "rewrite",
+      "method": "glossary",
+      "query": "is the subsidy for agricultural drones in Kerala"
+     },
+     {
+      "step": "retrieve",
+      "query": "is the subsidy for agricultural drones in Kerala",
+      "top_doc": "S-pmksy_pdmc",
+      "ok": false,
+      "top_score": 5.973,
+      "terms": 1,
+      "reason": "top score 6.0 < 7.0"
+     },
+     {
+      "step": "abstain"
+     }
+    ]
+   }
+  ]
+ }
+}
