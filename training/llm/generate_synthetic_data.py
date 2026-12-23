@@ -44,7 +44,7 @@ WEATHER = [None,
            {"temperature_c": 39, "relative_humidity_pct": 25, "precipitation_last_7d_mm": 0.0, "source": "synthetic"}]
 
 
-def audit_db(db_path="results/zone3/farm_memory.db"):  # the farm DB stays in the repo
+def audit_db(db_path="var/farm_memory.db"):  # the farm DB stays in the repo
     if not Path(db_path).exists():
         print("No farm memory DB found -> 0 real records.")
         return

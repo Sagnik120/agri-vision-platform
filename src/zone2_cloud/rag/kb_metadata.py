@@ -13,7 +13,7 @@ Each KB markdown file may start with a simple frontmatter block:
     ---
 No YAML dependency: flat `key: value` lines only. Missing fields are derived
 from the filename, so `doc_id` is always stable (`KB-<file stem>`), even for
-files regenerated without frontmatter (e.g. by sync_kb.py).
+files regenerated without frontmatter (e.g. by scripts/sync_kb.py).
 """
 
 from __future__ import annotations
