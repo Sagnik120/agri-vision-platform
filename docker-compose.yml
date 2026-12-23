@@ -1,12 +1,30 @@
 # One-command local stack:   cp .env.example .env && docker compose up --build
 #   web  -> http://localhost:3000      api docs -> http://localhost:8000/docs
 # Defaults are offline-safe: mock cloud advisory (no paid API calls), lexical RAG, no translation download.
+# Data lives in PostgreSQL (service `db`); run without Docker and the API falls back to a SQLite file.
 services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: agri
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agri-local-only}
+      POSTGRES_DB: agrivision
+    volumes: [agrivision-pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agri -d agrivision"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
   api:
     build: .
     ports: ["8000:8000"]
     env_file: [.env]
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
+      DATABASE_URL: postgresql://agri:${POSTGRES_PASSWORD:-agri-local-only}@db:5432/agrivision
       ADVISORY_BACKEND: ${ADVISORY_BACKEND:-mock}
       TRANSLATION_ENABLED: ${TRANSLATION_ENABLED:-false}
       RAG_BACKEND: ${RAG_BACKEND:-lexical}
@@ -28,5 +46,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  agrivision-pg:
   agrivision-data:
   agrivision-models:
