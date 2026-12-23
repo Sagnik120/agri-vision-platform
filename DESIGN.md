@@ -209,3 +209,61 @@ Exposure is judged by mean luminance and highlight clipping. It used to use the 
 - Retrain experts with an explicit near-OOD set (other crops) and re-measure §3.4.
 - Run the experts on-device with ONNX Runtime Mobile in the React Native app (the INT8 model is 2.7 MB).
 - Held-out RAG query set written by agronomists; LLM-as-judge faithfulness scoring on Qwen vs Gemini outputs.
+
+---
+
+## Farm-cycle and Kisan Saathi (v2)
+
+### Database engine adapter
+`src/zone3_memory/db/engine.py` gives one `connect()` for both engines:
+
+- `DATABASE_URL=postgresql://…` selects Postgres (psycopg3). If it's unset, the app uses SQLite in `var/`.
+- `?` placeholders are translated to `%s`. Rows support both index and key access. `insert_id()` uses `RETURNING`.
+- `schema_pg.sql` mirrors `schema.sql` (IDENTITY columns, the same text timestamps).
+- Each process keeps a psycopg-pool (`DB_POOL`, `DB_POOL_MAX`). A connection is rolled back before it goes back to the pool.
+- Tests run on a fresh `DATABASE_SCHEMA` each time; nothing is ever dropped.
+
+Load test, 4 workers, Saathi steady scenario:
+
+| Engine | RPS | p95 |
+|---|---|---|
+| SQLite | 573 | 49 ms |
+| Postgres, no pool | 232 | — |
+| Postgres + pool | 1622 | 7.6 ms |
+
+Without the pool, Postgres was 2.5× slower than SQLite because every request paid a new TCP + auth handshake. With the pool it is 2.8× faster. Full numbers: `bench/results/db_engines.md`.
+
+### Kisan Saathi pipeline
+1. A rule-based intent router (EN/HI/Hinglish, ~40 µs) picks a deterministic tool: weather, market, planner, schemes or livestock. For disease questions it uses the Qwen advisor; for everything else, agentic RAG.
+2. Agentic RAG works in steps:
+   - BM25 retrieval over 89 docs (the KB plus general guides, crops, schemes and livestock).
+   - A grade step (score ≥ 6.0 and ≥ 2 matched terms).
+   - If the grade fails, a glossary rewrite (Hindi/Hinglish → English terms), then an LLM rewrite.
+   - Gemini Google Search grounding next.
+   - If nothing passes, the assistant abstains.
+   - Every step is shown to the user ("How I found this").
+3. Answers are written by Qwen, then Gemini, then extractive text when no LLM is available. Citations are restricted to the ids that were actually retrieved. Doses are redacted. Injection and PII are sanitised before any cloud call.
+4. **BudgetGuard** keeps per-minute, per-day and search caps, persisted in `var/gemini_budget.json` (default 8 / 150 / 40). A bug or an attacker can't push usage past the free tier.
+
+### Planner
+- Rule filter: state, season, water and soil.
+- Ranking: risk-adjusted profit per month of field occupancy, using a bad-year price × 0.6.
+- Ablation (one variable changed at a time):
+
+| Profit basis | Top-3 plausible |
+|---|---|
+| per acre | 80% |
+| per month | 87% |
+| per month, risk-adjusted | 93% |
+
+### New failure modes
+
+| Situation | What happens |
+|---|---|
+| No Gemini key | Saathi answers from local guides (extractive), says "offline mode"; tools still work |
+| Gemini daily budget used | BudgetGuard refuses before calling; web search is reported as unavailable; local answer or abstain |
+| Question not in any guide, no web | "I'm not sure", plus a KVK / Kisan Call Centre 1800-180-1551 pointer, never improvised |
+| data.gov.in down or slow | Dated Agmarknet snapshot, labelled "saved prices" |
+| Open-Meteo down | Stale cache if present, otherwise the advisories section is hidden; plan and tracker still work |
+| Mandi can't be geocoded | Shown without distance, ranked after the ones with a known distance |
+| Postgres unreachable at start | Startup fails loudly (no silent fallback to a different DB); unset `DATABASE_URL` to use SQLite |

@@ -47,3 +47,17 @@ replaced with "amount: ask your vet / read the product label".
 ## Reporting
 
 Please open a private security advisory on the repository instead of a public issue.
+
+## v2 additions (Saathi and farm cycle)
+- **Access control:**
+  - Every `/api/v1/plan`, `/tracker`, `/livestock` and `/saathi` endpoint requires a farmer session.
+  - Plans, animals and chat sessions are filtered by `farm_id`; another farm's id returns 404.
+- **Cost-DoS protection:**
+  - `/saathi/chat` is rate-limited per farm (`AGRIVISION_SAATHI_PER_MIN`, default 15).
+  - Gemini calls pass through BudgetGuard (persisted RPM/RPD/search caps), so usage can't exceed the free tier.
+- **Prompt injection and PII:**
+  - User text is sanitised before any LLM or web call.
+  - Retrieved and web text are treated as data.
+  - Citations not among the retrieved ids are dropped; doses are redacted.
+- **SSRF:** external calls go only to fixed hosts (Open-Meteo, api.data.gov.in, Gemini), with user input passed as URL-encoded query parameters.
+- **Secrets:** `DATA_GOV_IN_API_KEY`, `GEMINI_API_KEY` and `DATABASE_URL` come only from the environment. `engine.describe()` masks credentials in logs.
