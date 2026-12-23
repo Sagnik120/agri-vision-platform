@@ -186,7 +186,7 @@ export function DashboardView() {
   const meta = useMeta();
   const online = useOnline();
   // The voice assistant is the default home screen; farmers can switch to the classic view any time.
-  const assistantOn = useStoredValue(ASSISTANT_KEY) !== "off";
+  const assistantOn = useStoredValue(ASSISTANT_KEY) === "on"; // opt-in: Kisan Saathi (/saathi) is the main assistant
   const showAssistant = assistantOn && online;
 
   const seasonLabel = (s: string) => (["kharif", "rabi", "zaid"].includes(s) ? t(`season.${s}` as MessageKey) : s);
