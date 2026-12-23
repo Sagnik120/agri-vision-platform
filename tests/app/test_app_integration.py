@@ -11,6 +11,13 @@ pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Windows OpenCV/
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+# Import the real backend modules first: patch.dict(sys.modules) below removes every module first imported
+# inside it, which left later tests patching a stale copy of advisory_service / gemini_client.
+import src.zone2_cloud.advisory_service  # noqa: E402,F401
+import src.zone2_cloud.gemini.gemini_client  # noqa: E402,F401
+import src.zone2_cloud.rag.retriever  # noqa: E402,F401
+import src.zone3_memory.db.farm_memory  # noqa: E402,F401
+
 # Mock Streamlit completely before importing the app
 mock_st = MagicMock()
 mock_st.tabs = MagicMock(side_effect=lambda x: [MagicMock()] * len(x))

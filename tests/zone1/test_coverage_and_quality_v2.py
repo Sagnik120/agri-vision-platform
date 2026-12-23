@@ -85,7 +85,7 @@ def test_cloud_down_and_ood_does_not_guess(monkeypatch, tmp_path):
     monkeypatch.setattr(advisory_service, "generate_advisory", lambda p: dict(advisory_service.SAFE_FALLBACK))
     img = tmp_path / "leaf.jpg"
     img.write_bytes(b"x")
-    events = list(diagnosis_service.run("F1", str(img), ".jpg", "crop", "", None, None, None))
+    events = list(diagnosis_service.run("FARM-001", str(img), ".jpg", "crop", "", None, None, None))
     d = next(e["data"] for e in events if e["type"] == "result")
     assert d["condition"] == "Unknown" and d["certainty"] == "insufficient_evidence"
     assert d["summary"] == diagnosis_service.UNSURE_SUMMARY
