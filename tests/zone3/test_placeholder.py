@@ -8,7 +8,7 @@ Add real tests here as you implement farm_memory.py, e.g.:
   - test_farm_history_empty_for_new_farm()
 
 Use a temp sqlite file (tmp_path fixture) per test so tests don't pollute
-results/zone3/farm_memory.db.
+var/farm_memory.db.
 """
 
 

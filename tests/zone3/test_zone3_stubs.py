@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from src.zone3_memory.db import engine
+
 SCHEMA_PATH = (
     Path(__file__).resolve().parents[2]
     / "src" / "zone3_memory" / "schema" / "schema.sql"
@@ -106,10 +108,12 @@ def test_db(monkeypatch, tmp_path):
 
 
 def test_init_db(test_db):
-    import sqlite3
-    with sqlite3.connect(test_db) as conn:
+    with engine.connect() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        if engine.backend() == "postgres":
+            cursor.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema()")
+        else:
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
         tables = {row[0] for row in cursor.fetchall()}
         assert {"farm", "observations", "diagnoses", "advisories", "livestock"}.issubset(tables)
         
@@ -127,12 +131,11 @@ def test_save_observation(test_db):
     )
     assert isinstance(obs_id, int)
     
-    import sqlite3
-    with sqlite3.connect(test_db) as conn:
+    with engine.connect() as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT domain, image_prediction FROM observations WHERE observation_id=?", (obs_id,))
         row = cursor.fetchone()
-        assert row == ("crop", "tomato_early_blight")
+        assert tuple(row) == ("crop", "tomato_early_blight")
 
 
 def test_save_diagnosis(test_db):
@@ -142,8 +145,7 @@ def test_save_diagnosis(test_db):
     diag_id = farm_memory.save_diagnosis(obs_id, "tomato_early_blight", "possible", 0.8)
     
     assert isinstance(diag_id, int)
-    import sqlite3
-    with sqlite3.connect(test_db) as conn:
+    with engine.connect() as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT condition FROM diagnoses WHERE diagnosis_id=?", (diag_id,))
         assert cursor.fetchone()[0] == "tomato_early_blight"
@@ -157,8 +159,7 @@ def test_save_advisory(test_db):
     adv_id = farm_memory.save_advisory(diag_id, "local_offline", "summary", ["action1"], "warning")
     
     assert isinstance(adv_id, int)
-    import sqlite3
-    with sqlite3.connect(test_db) as conn:
+    with engine.connect() as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT summary, actions_json FROM advisories WHERE advisory_id=?", (adv_id,))
         row = cursor.fetchone()
@@ -228,9 +229,9 @@ def test_default_db_path_defined():
     assert hasattr(farm_memory, "DEFAULT_DB_PATH"), \
         "farm_memory.py must define DEFAULT_DB_PATH"
     db_path = farm_memory.DEFAULT_DB_PATH
-    # It should be under results/zone3/
-    assert "zone3" in str(db_path) or "results" in str(db_path), \
-        f"DEFAULT_DB_PATH should be under results/zone3/, got: {db_path}"
+    # Runtime state lives under var/ (gitignored) unless AGRIVISION_DB_PATH overrides it.
+    assert "var" in Path(db_path).parts or "AGRIVISION_DB_PATH" in __import__("os").environ, \
+        f"DEFAULT_DB_PATH should be under var/, got: {db_path}"
 
 
 def test_schema_path_defined():
