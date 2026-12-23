@@ -4,7 +4,7 @@ Orchestrates one diagnosis exactly like the Streamlit shell does
 but yields progress events so the web UI can show each real stage live.
 
 Each saved diagnosis also gets a JSON sidecar + the uploaded photo under
-results/api_uploads/, because the SQLite schema only keeps the summary fields.
+var/uploads/, because the SQLite schema only keeps the summary fields.
 """
 
 from __future__ import annotations
