@@ -1,0 +1,37 @@
+{
+ "compute": {
+  "intent router (1 message)": {
+   "ms_per_call": 0.0359
+  },
+  "BM25 search over 89 docs": {
+   "ms_per_call": 0.0217
+  },
+  "agentic RAG \u2014 answered first try": {
+   "ms_per_call": 0.0502
+  },
+  "agentic RAG \u2014 Hinglish, 1 rewrite": {
+   "ms_per_call": 0.0601
+  },
+  "agentic RAG \u2014 abstain (3 retrievals)": {
+   "ms_per_call": 0.0283
+  },
+  "crop planner (15 crops)": {
+   "ms_per_call": 0.0105
+  },
+  "scheme matcher (10 schemes)": {
+   "ms_per_call": 0.005
+  }
+ },
+ "network": {
+  "weather.forecast (geocode + forecast)": {
+   "cold_ms_median": 1613.4,
+   "warm_cache_ms": 0.1255
+  },
+  "market.best_markets (snapshot prices + ~11 geocodes)": {
+   "cold_ms_median": 3227.1,
+   "warm_cache_ms": 1.5073
+  }
+ },
+ "runs": 3,
+ "iters": 200
+}
