@@ -1,0 +1,38 @@
+/** Farm-cycle (Plan / Grow / Sell / Livestock) and Kisan Saathi endpoints. */
+import type {
+  Catalog, CropPlan, FarmWeather, Herd, MarketResult, PlanQuery, PlanResult, SaathiMessage, SaathiReply, SaathiSession,
+  SaathiStatus, SchemeProfile, SchemeResult,
+} from "../farm-cycle-types";
+import { request } from "./client";
+
+export const farmCycleApi = {
+  catalog: () => request<Catalog>("/catalog"),
+  weather: (place?: string) => request<FarmWeather>(`/weather${place ? `?place=${encodeURIComponent(place)}` : ""}`),
+  recommend: (q: PlanQuery) => request<PlanResult>("/plan/recommend", { method: "POST", json: q }),
+  schemes: (p: SchemeProfile) => request<SchemeResult>("/schemes/match", { method: "POST", json: p }),
+  plans: () => request<{ plans: CropPlan[] }>("/tracker"),
+  addPlan: (crop: string, sowing_date: string, area_acres?: number | null) =>
+    request<CropPlan>("/tracker", { method: "POST", json: { crop, sowing_date, area_acres: area_acres ?? null } }),
+  tickTask: (planId: number, key: string, done: boolean) =>
+    request<{ ok: boolean }>(`/tracker/${planId}/tasks/${encodeURIComponent(key)}`, { method: "PUT", json: { done } }),
+  setPlanStatus: (planId: number, status: "active" | "harvested" | "abandoned") =>
+    request<{ ok: boolean }>(`/tracker/${planId}/status`, { method: "PUT", json: { status } }),
+  market: (crop: string, state: string | null, quantity: number, transport: number) => {
+    const q = new URLSearchParams({ crop, quantity_qtl: String(quantity), transport_rs_per_qtl_km: String(transport) });
+    if (state) q.set("state", state);
+    return request<MarketResult>(`/market/prices?${q}`);
+  },
+  herd: () => request<Herd>("/livestock"),
+  addAnimal: (species: string, tag?: string) => request<{ animal_id: string }>("/livestock", { method: "POST", json: { species, tag: tag || null } }),
+  recordCare: (animalId: string, event_type: string, event_date: string) =>
+    request<{ ok: boolean }>(`/livestock/${animalId}/events`, { method: "POST", json: { event_type, event_date } }),
+  removeAnimal: (animalId: string) => request<{ ok: boolean }>(`/livestock/${animalId}`, { method: "DELETE" }),
+};
+
+export const saathiApi = {
+  chat: (message: string, lang: "en" | "hi", session_id?: string | null) =>
+    request<SaathiReply>("/saathi/chat", { method: "POST", json: { message, lang, session_id: session_id ?? null } }),
+  sessions: () => request<{ sessions: SaathiSession[] }>("/saathi/sessions"),
+  session: (id: string) => request<{ session_id: string; messages: SaathiMessage[] }>(`/saathi/sessions/${id}`),
+  status: () => request<SaathiStatus>("/saathi/status"),
+};
