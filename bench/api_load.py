@@ -10,11 +10,16 @@ with the cloud advisory in mock mode (no paid API calls), then runs closed-loop 
 Scenarios (one variable at a time):
   health     GET /api/v1/health                           -> framework + middleware overhead
   diagnose   POST /api/v1/diagnoses (real JPEG, NDJSON)   -> full pipeline: validation, quality gate,
-             vision expert, gate, retrieval, guarded mock advisory, SQLite write, sidecar write
+             vision expert, gate, retrieval, guarded mock advisory, DB write, sidecar write
+  saathi     POST /api/v1/saathi/chat (disease question)  -> intent router, agentic RAG, guardrails, 2 DB writes
+  plan       POST /api/v1/plan/recommend                  -> rule-based crop planner (no weather call)
+  tracker    GET  /api/v1/tracker                         -> DB read + calendar computation
+DB engine: --db sqlite (default, temp file) | --db postgres (DATABASE_URL; a fresh schema per run, never dropped).
 Reports p50/p95/p99 latency, RPS and error rate per scenario/phase; median of `--runs` runs.
 
     python bench/api_load.py --users 8 --duration 20 --runs 3 --expert-mode mock
     python bench/api_load.py --users 4 --duration 20 --runs 3 --expert-mode real
+    python bench/api_load.py --scenarios saathi,plan,tracker --db postgres --workers 4
 Report -> bench/results/api_load_<expert-mode>.json (+ .md)
 """
 
@@ -53,6 +58,36 @@ def test_jpeg() -> bytes:
     return buf.getvalue()
 
 
+def seed_farms(env: dict) -> None:
+    """Create the 64 bench farms (+ one tracked crop each) so FK-checked writes succeed on both engines."""
+    saved = {k: os.environ.get(k) for k in ("DATABASE_URL", "DATABASE_SCHEMA", "AGRIVISION_DB_PATH")}
+    for k in saved:
+        if env.get(k):
+            os.environ[k] = env[k]
+        else:
+            os.environ.pop(k, None)
+    from datetime import date, timedelta
+
+    from src.zone3_memory.db import engine, farm_memory
+    farm_memory.DEFAULT_DB_PATH = Path(env["AGRIVISION_DB_PATH"])
+    if engine.backend() == "postgres":
+        with engine.connect() as conn:
+            conn.execute(f"CREATE SCHEMA IF NOT EXISTS {env['DATABASE_SCHEMA']}")
+    engine.init_schema()
+    sown = (date.today() - timedelta(days=40)).isoformat()
+    with engine.connect() as conn:
+        for i in range(64):
+            conn.execute("INSERT INTO farm (farm_id, phone, farmer_name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+                         (f"bench-farm-{i}", f"90000000{i:02d}", "Bench"))
+            conn.execute("INSERT INTO crop_plans (farm_id, crop, sowing_date) VALUES (?, 'wheat', ?)", (f"bench-farm-{i}", sown))
+    engine.close_pools()
+    for k, v in saved.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+
+
 def pct(xs, q):
     xs = sorted(xs)
     return xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))] if xs else None
@@ -70,6 +105,18 @@ async def run_phase(client, scenario: str, users: int, duration: float, tokens: 
             try:
                 if scenario == "health":
                     r = await client.get("/api/v1/health")
+                    ok = r.status_code == 200
+                elif scenario == "saathi":
+                    r = await client.post("/api/v1/saathi/chat", headers=headers,
+                                          json={"message": "potato leaves have dark spots after rain, what to do?"})
+                    ok = r.status_code == 200 and r.json().get("answer")
+                elif scenario == "plan":
+                    r = await client.post("/api/v1/plan/recommend", headers=headers,
+                                          json={"state": "Punjab", "season": "rabi", "irrigation": "assured", "acres": 2,
+                                                "has_storage": False, "use_weather": False})
+                    ok = r.status_code == 200
+                elif scenario == "tracker":
+                    r = await client.get("/api/v1/tracker", headers=headers)
                     ok = r.status_code == 200
                 else:
                     r = await client.post("/api/v1/diagnoses", headers=headers,
@@ -111,7 +158,7 @@ async def main_async(a, base: str):
         for _ in range(3):
             await client.post("/api/v1/diagnoses", headers={"Authorization": f"Bearer {tokens[0]}"},
                               files={"image": ("leaf_crop.jpg", jpeg, "image/jpeg")}, data={"domain": "crop"})
-        for scenario in ("health", "diagnose"):
+        for scenario in a.scenarios.split(","):
             for phase, users, dur in (("steady", a.users, a.duration), ("spike", a.users * 4, a.duration / 2)):
                 rows = [await run_phase(client, scenario, users, dur, tokens, jpeg) for _ in range(a.runs)]
                 report[f"{scenario}/{phase}"] = median_runs(rows)
@@ -126,6 +173,9 @@ def main():
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--expert-mode", choices=["mock", "real"], default="mock")
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--scenarios", default="health,diagnose")
+    ap.add_argument("--db", choices=["sqlite", "postgres"], default="sqlite")
+    ap.add_argument("--tag", default="", help="suffix for the report file name")
     a = ap.parse_args()
 
     tmp = Path(tempfile.mkdtemp(prefix="agrivision_bench_"))
@@ -134,7 +184,15 @@ def main():
            "AGRIVISION_UPLOAD_DIR": str(tmp / "uploads"), "AGRIVISION_EXPERT_MODE": a.expert_mode,
            "ADVISORY_BACKEND": "mock", "GEMINI_ENABLED": "false", "WEATHER_ENABLED": "false",
            "TRANSLATION_ENABLED": "false", "TTS_ENABLED": "false", "AGRIVISION_DIAGNOSES_PER_MIN": "1000000",
-           "AGRIVISION_ENV": "development"}
+           "AGRIVISION_SAATHI_PER_MIN": "1000000", "AGRIVISION_ENV": "development"}
+    if a.db == "postgres":
+        if not os.environ.get("DATABASE_URL", "").startswith("postgres"):
+            raise SystemExit("--db postgres needs DATABASE_URL=postgresql://...")
+        env["DATABASE_SCHEMA"] = f"bench_{int(time.time())}"
+    else:
+        env.pop("DATABASE_URL", None)
+        env.pop("DATABASE_SCHEMA", None)
+    seed_farms(env)
     server = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "src.api.main:app", "--port", str(port), "--workers", str(a.workers),
          "--log-level", "warning", "--no-access-log"], cwd=ROOT, env=env)
@@ -155,16 +213,17 @@ def main():
         server.wait(timeout=20)
 
     import platform
-    meta = {"expert_mode": a.expert_mode, "uvicorn_workers": a.workers, "runs": a.runs, "duration_s": a.duration,
+    meta = {"expert_mode": a.expert_mode, "uvicorn_workers": a.workers, "runs": a.runs, "duration_s": a.duration, "db": a.db,
             "machine": f"{platform.machine()} {platform.system()}", "advisory_backend": "mock (no network)"}
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"api_load_{a.expert_mode}.json").write_text(json.dumps({"meta": meta, "results": report}, indent=1))
-    lines = [f"# API load test (expert mode: {a.expert_mode}, {a.workers} uvicorn worker, median of {a.runs} runs)\n",
+    name = f"api_load_{a.expert_mode}{('_' + a.tag) if a.tag else ''}"
+    (OUT / f"{name}.json").write_text(json.dumps({"meta": meta, "results": report}, indent=1))
+    lines = [f"# API load test (expert mode: {a.expert_mode}, DB: {a.db}, {a.workers} uvicorn worker(s), median of {a.runs} runs)\n",
              "| scenario/phase | users | RPS | p50 ms | p95 ms | p99 ms | error % |", "|---|---|---|---|---|---|---|"]
     for k, r in report.items():
         lines.append(f"| {k} | {r['users']} | {r['rps']} | {r['p50_ms']} | {r['p95_ms']} | {r['p99_ms']} | "
                      f"{round(r['error_rate'] * 100, 2)} |")
-    (OUT / f"api_load_{a.expert_mode}.md").write_text("\n".join(lines) + "\n")
+    (OUT / f"{name}.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
 
