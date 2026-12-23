@@ -39,15 +39,16 @@ function Sidebar() {
       <Link href="/" className="px-2">
         <Logo />
       </Link>
-      <nav className="mt-10 flex flex-col gap-1">
-        {APP_NAV.map((item) => {
+      <nav className="mt-8 flex flex-col gap-1 overflow-y-auto">
+        {APP_NAV.filter((item) => item.href !== "/farm").map((item) => {
           const active = isActive(pathname, item.href);
           return (
+            <div key={item.href}>
+            {item.group && <p className="mt-4 mb-1 px-3 text-[0.7rem] font-bold tracking-wide text-ink-3 uppercase">{t(item.group)}</p>}
             <Link
-              key={item.href}
               href={item.href}
               className={cn(
-                "group relative flex h-11 items-center gap-3 rounded-xl px-3 text-[0.95rem] font-semibold transition-colors",
+                "group relative flex h-10 items-center gap-3 rounded-xl px-3 text-[0.95rem] font-semibold transition-colors",
                 active ? "text-leaf" : "text-ink-2 hover:bg-paper-2 hover:text-ink",
               )}
             >
@@ -63,6 +64,7 @@ function Sidebar() {
               {t(item.label)}
               {item.primary && !active && <span className="ml-auto size-1.5 rounded-full bg-ochre" />}
             </Link>
+            </div>
           );
         })}
       </nav>
@@ -91,7 +93,7 @@ function MobileTabBar() {
   const pathname = usePathname();
   return (
     <nav className="fixed inset-x-3 bottom-3 z-40 flex h-16 items-center justify-around rounded-2xl border border-line bg-surface/90 px-2 shadow-[var(--shadow-lift)] backdrop-blur-xl lg:hidden">
-      {APP_NAV.map((item) => {
+      {APP_NAV.filter((item) => item.mobile).map((item) => {
         const active = isActive(pathname, item.href);
         if (item.primary) {
           return (
