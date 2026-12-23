@@ -1,13 +1,11 @@
-import sqlite3
 import uuid
 
-from src.zone3_memory.db import farm_memory
+from src.zone3_memory.db import engine
 from src.zone3_memory.db.pin_hash import hash_pin, verify_pin
 
 
 def _get_conn():
-    farm_memory.DEFAULT_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    return sqlite3.connect(farm_memory.DEFAULT_DB_PATH)
+    return engine.connect()
 
 
 def signup(phone: str, pin: str, name: str) -> str:
