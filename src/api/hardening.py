@@ -97,8 +97,11 @@ OTP_REQUESTS_PER_IP = RateLimiter(20, 3600, 3600)
 ADMIN_LOGIN_FAILS = RateLimiter(5, 900, 900)     # per IP
 DIAGNOSES_PER_FARM = RateLimiter(_env_int("AGRIVISION_DIAGNOSES_PER_MIN", 20), 60, 60)
 
+# Saathi chat: each message may call Gemini; the per-farm cap protects the shared free-tier budget.
+SAATHI_PER_FARM = RateLimiter(_env_int("AGRIVISION_SAATHI_PER_MIN", 15), 60, 60)
+
 ALL_LIMITERS = (LOGIN_FAILS_PER_PHONE, LOGIN_FAILS_PER_IP, OTP_REQUESTS, OTP_REQUESTS_PER_IP,
-                ADMIN_LOGIN_FAILS, DIAGNOSES_PER_FARM)
+                ADMIN_LOGIN_FAILS, DIAGNOSES_PER_FARM, SAATHI_PER_FARM)
 
 
 def reset_all_limiters() -> None:

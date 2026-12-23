@@ -11,7 +11,6 @@ so every sentence is already covered by the frontend's hand-written Hindi dictio
 
 from __future__ import annotations
 
-import sqlite3
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
@@ -19,7 +18,7 @@ from src.api.diagnosis_service import clean_label
 from src.zone1_edge.context.farm_context import infer_season
 from src.zone1_edge.knowledge.label_aliases import normalize_condition
 from src.zone1_edge.knowledge.local_advisory import _load_db
-from src.zone3_memory.db import farm_memory
+from src.zone3_memory.db import engine, farm_memory
 
 OUTBREAK_WINDOW_DAYS = 14
 _SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
@@ -35,10 +34,8 @@ _LIVESTOCK_KEYS = {"lumpy_skin_disease", "foot_and_mouth_disease", "mastitis_sus
                    "livestock_heat_stress", "livestock_ketosis"}
 
 
-def _connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(farm_memory.DEFAULT_DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+def _connect():
+    return engine.connect()
 
 
 def _parse(ts: str) -> datetime:
@@ -74,12 +71,13 @@ def create_admin_alert(region: str | None, domain: str | None, severity: str, ti
                        title_hi: str | None = None, message_hi: str | None = None, days: int = 14) -> dict:
     expires = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
     with _connect() as conn:
-        cur = conn.execute(
+        alert_id = engine.insert_id(
+            conn,
             "INSERT INTO region_alerts (region, domain, severity, title, message, title_hi, message_hi, expires_at)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (region or None, domain or None, severity, title, message, title_hi or None, message_hi or None, expires),
+            "alert_id",
         )
-        alert_id = cur.lastrowid
     return next(a for a in list_admin_alerts(include_expired=True) if a["id"] == alert_id)
 
 
