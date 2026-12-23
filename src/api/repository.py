@@ -5,15 +5,12 @@ Writes still go through zone3_memory.farm_memory / auth.
 
 from __future__ import annotations
 
-import sqlite3
 
-from src.zone3_memory.db import farm_memory
+from src.zone3_memory.db import engine, farm_memory
 
 
-def _connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(farm_memory.DEFAULT_DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+def _connect():
+    return engine.connect()
 
 
 def phone_exists(phone: str) -> bool:
