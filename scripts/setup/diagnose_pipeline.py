@@ -10,9 +10,9 @@ Run this:
      pipeline still doesn't break with real (not mock) predictions.
 
 Usage:
-    python setup/diagnose_pipeline.py --mode mock
-    python setup/diagnose_pipeline.py --mode auto     # uses real model if downloaded, else mock
-    python setup/diagnose_pipeline.py --mode real      # FAILS loudly if real model missing
+    python scripts/setup/diagnose_pipeline.py --mode mock
+    python scripts/setup/diagnose_pipeline.py --mode auto     # uses real model if downloaded, else mock
+    python scripts/setup/diagnose_pipeline.py --mode real      # FAILS loudly if real model missing
 """
 
 import argparse
@@ -22,7 +22,7 @@ import tempfile
 import traceback
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 CHECKS_PASSED = []
 CHECKS_FAILED = []

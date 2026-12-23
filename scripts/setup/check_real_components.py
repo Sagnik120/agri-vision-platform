@@ -2,14 +2,14 @@
 check_real_components.py — Tell me what is REAL vs MOCK right now. Offline: makes NO network/API calls
 and never prints secrets (only whether GEMINI_ENABLED is true).
 
-    python setup/check_real_components.py
+    python scripts/setup/check_real_components.py
 """
 import os
 import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 os.environ.setdefault("HF_HUB_OFFLINE", "1")  # never download during a check
 from dotenv import load_dotenv  # noqa: E402
 

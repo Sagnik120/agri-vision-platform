@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.zone1_edge.pipeline import run_zone1_pipeline, build_cloud_payload_stub
 from src.zone1_edge.speech import hindi_asr, hindi_tts

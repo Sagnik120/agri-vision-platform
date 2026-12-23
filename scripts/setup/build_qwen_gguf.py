@@ -7,7 +7,7 @@ Steps:
   2. merged HF model -> GGUF (Q8_0 by default: ~1.6GB, near-lossless for 1.5B)
 
 Usage:
-  .venv/bin/python setup/build_qwen_gguf.py [--outtype q8_0|f16|bf16]
+  .venv/bin/python scripts/setup/build_qwen_gguf.py [--outtype q8_0|f16|bf16]
 
 Outputs (git-ignored, under models_cache/llm/):
   agrivision-qwen-merged/            merged HF weights
@@ -21,7 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 LLM_DIR = ROOT / "models_cache" / "llm"
 ADAPTER_DIR = LLM_DIR / "agrivision-qwen-lora"
 MERGED_DIR = LLM_DIR / "agrivision-qwen-merged"
