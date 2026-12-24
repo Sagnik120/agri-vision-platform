@@ -301,3 +301,54 @@ Without the pool, Postgres was 2.5× slower than SQLite because every request pa
 - Health check is split into *crop* and *animal* entries.
 - System and AI status were removed from farmer screens; they live in the admin portal.
 - Plan, Schemes and Sell prefill from the farm profile and query on change, with no submit button.
+
+### Kisan Saathi v3.1 — understanding free speech, not just buttons
+
+**Bug fixed:** after a photo mismatch ("you wanted the cow, this looks like a leaf"), a *typed or spoken* answer such as
+"फसल की जांच करो" or "use the photo I sent" was not linked to the waiting photo. It started a new request, or fell
+through to the canned intro. Now every message first checks `chat_state.pending_photo`:
+
+| Farmer says | Resolved as |
+|---|---|
+| "check the leaf", "फसल की जांच करो", "haan", "ok check it", "use the same photo" | run the diagnosis on the kept photo |
+| "I'll send another photo", "no", "दूसरी फोटो भेजूँगा" | drop it, wait for a new photo |
+| "check my cow" (still the other kind) | explain that the photo shows a leaf, offer both options again |
+| "weather tomorrow?" | topic jump; the photo stays pending for 15 min |
+| anything else | Gemini classifies the reply (one budget-guarded call) |
+
+**How understanding works (hybrid, not a fixed script):**
+- **Rules** handle clear requests ("wheat price in Punjab"): instant, free, and they work offline.
+- **Gemini** handles everything the rules can only file as general or off-topic: Hinglish, vague wording, free speech.
+  It receives the conversation state (last topic, pending question, expected photo, last diagnosis).
+- **Answers** come from real tools: mandi prices (data.gov.in Agmarknet), weather, schemes, the crop planner, and the
+  vision expert models for photos. Open questions go to agentic RAG, with Gemini writing the answer when it is enabled.
+- **Without a Gemini key,** or when the free-tier budget (`GEMINI_BUDGET_RPM`, default 8) is used up, the rules' answer
+  stands. Nothing breaks, and the free tier is never exceeded.
+
+**Also fixed:** on Government schemes, the age box clamped every keystroke (typing "4" became "10"), and each keystroke
+re-ran the search. The age is now kept as typed text and only applied once it is a valid 10–110.
+
+### Free-text search for Plan, Schemes and Sell (`src/farm_cycle/search.py`)
+
+**Problem:** the pages showed results computed by real engines (a 6-factor scorer, a rule engine, a net-price ranker),
+but the UI looked like a static filter list, so the work behind them was invisible.
+
+**Design:** query → understand → run the engine → enrich with live data → rank by what was asked → **timed trace**.
+- **Understand.** Regexes read season, water, land (acres, bigha ×0.625, hectare ×2.471), state (English and Hindi
+  names), crop, goal and quantity. Gemini is used only when the rules find nothing; it is budget-guarded.
+- **Schemes ranking.** Keyword scoring with IDF weights over the scheme fields, plus a farmer-word synonym table
+  (karz → credit/KCC, bima → insurance, टीका → vaccination…). Ties are broken by eligibility status. When nothing
+  matches, Gemini grounded search runs if a key is set; otherwise the trace says it didn't.
+- **Plan enrichment.** For the top 3 crops, the median of today's Agmarknet reports is compared with the catalog price.
+- **The trace is real.** Every step reports what ran, its counts, its data source and its milliseconds. The progress
+  animation in the UI lists the same steps the server runs.
+
+**Mandi data without a key:** data.gov.in publishes a sample key (10 rows/request, shared, rate-limited).
+- We fetch 5 offsets in parallel and de-duplicate.
+- Rows from other states are filtered client-side, because a rate-limited or unfiltered response must never show
+  Tamil Nadu mandis for a Maharashtra query.
+- `{"error": ...}` replies are never cached; before this fix they would have been served for 6 h as "live".
+
+**Measured** in `eval/search_eval.py`: understanding 95.7% → 100%; scheme top-1 70% (keywords only) → 100%.
+These are in-sample numbers.
+
