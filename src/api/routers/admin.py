@@ -358,6 +358,14 @@ def _llm_status() -> dict:
     return info
 
 
+def _db_host() -> str | None:
+    url = os.environ.get("DATABASE_URL", "")
+    if not url.startswith("postgres"):
+        return None
+    host = url.split("@")[-1].split("/")[0].split(":")[0]
+    return "Neon (cloud)" if "neon.tech" in host else "managed / self-hosted"
+
+
 @router.get("/system")
 def system(_: str = Depends(current_admin)) -> dict:
     models_dir = PROJECT_ROOT / "models_cache"
@@ -369,10 +377,15 @@ def system(_: str = Depends(current_admin)) -> dict:
         "moe/livestock_fmd": models_dir / "moe" / "livestock_fmd",
         "moe/livestock_lsd": models_dir / "moe" / "livestock_lsd",
     }
+    model_parts["llm/agrivision-qwen-lora (offline LLM)"] = models_dir / "llm" / "agrivision-qwen-lora"
+    legacy = {"crop_model", "livestock_model (CLIP router)"}  # pre-MoE single models: listed only if installed
     models = []
     for name, path in model_parts.items():
         _, size = _dir_stats(path)
-        models.append({"name": name, "present": path.exists() and size > 0, "size_bytes": size})
+        present = path.exists() and size > 0
+        if name in legacy and not present:
+            continue
+        models.append({"name": name, "present": present, "size_bytes": size})
 
     uploads_n, uploads_bytes = _dir_stats(settings.upload_dir)
     db = farm_memory.DEFAULT_DB_PATH
@@ -394,7 +407,9 @@ def system(_: str = Depends(current_admin)) -> dict:
         "translation": translation.status(),
         "demo_otp": settings.demo_otp,
         "default_admin_password": settings.admin_password == "agrivision-admin",
-        "storage": {"db_bytes": db.stat().st_size if db.exists() else 0, "uploads_files": uploads_n,
+        "storage": {"db_engine": "PostgreSQL" if os.environ.get("DATABASE_URL", "").startswith("postgres") else "SQLite",
+                    "db_host": _db_host(),
+                    "db_bytes": db.stat().st_size if db.exists() else 0, "uploads_files": uploads_n,
                     "uploads_bytes": uploads_bytes},
         "models": models,
     }
@@ -559,11 +574,11 @@ def _data_sources(probe: bool) -> list[dict]:
                    ms=round((time.perf_counter() - t0) * 1000))
     out.append(row)
     b = text_llm.BUDGET.status()
-    out.append({"name": "Gemini (Saathi understanding, answers, web search)", "provider": f"Google AI Studio · {text_llm.chat_model()}",
+    out.append({"name": "Gemini (Saathi understanding and answers)", "provider": f"Google AI Studio · {text_llm.chat_model()}",
                 "config": "key set" if text_llm.gemini_ready() else "off — offline rules + knowledge base",
                 "status": "ok" if text_llm.gemini_ready() else "off",
-                "detail": f"{b['used_today']}/{b['rpd']} requests today · {b['search_today']}/{b['search_rpd']} searches · cap {b['rpm']}/min"
-                          + (f" · web search paused: {text_llm.search_status()['reason']}" if text_llm.search_status()["reason"] else ""),
+                "detail": f"{b['used_today']}/{b['rpd']} requests today · cap {b['rpm']}/min"
+                          + (f" · {b['search_today']}/{b['search_rpd']} web searches" if b["search_rpd"] else " · knowledge-base answers (web search off)"),
                 "ms": None})
     out.append({"name": "Database", "provider": "PostgreSQL" if engine.backend() == "postgres" else "SQLite file",
                 "config": "pooled" if engine.backend() == "postgres" and os.environ.get("DB_POOL", "true") == "true" else "-",
