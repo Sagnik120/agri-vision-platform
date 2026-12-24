@@ -16,6 +16,7 @@ import { useSession } from "@/providers/session-provider";
 
 import { inr, PageHeader } from "./page-header";
 import { stateFromRegion, useCatalog } from "./queries";
+import { HowWeGotThis, ResultsHeading, SearchBar, SearchProgress } from "./search-ui";
 
 const QTY = [5, 10, 25, 50, 100];
 
@@ -34,8 +35,15 @@ export function SellView() {
   const [transport, setTransport] = useState(1);
   const states = catalog.data?.states ?? [];
   const chosenState = state || stateFromRegion(farmer?.region, states) || "";
-  const m = useQuery({ queryKey: ["market", crop, chosenState || null, qty, transport], queryFn: () => farmCycleApi.market(crop, chosenState || null, qty, transport),
-                       enabled: !!catalog.data, staleTime: 30 * 60_000 });
+  const [query, setQuery] = useState("");
+  const m = useQuery({ queryKey: ["market", query, crop, chosenState || null, qty, transport],
+                       queryFn: () => query ? farmCycleApi.marketSearch(query, chosenState || null, qty, transport)
+                                            : farmCycleApi.market(crop, chosenState || null, qty, transport),
+                       enabled: !!catalog.data, staleTime: 30 * 60_000, retry: (n, e) => !/crop/i.test((e as Error).message) && n < 1 });
+  const suggestions = hi ? ["प्याज़ का भाव महाराष्ट्र", "गेहूं 40 क्विंटल", "आलू कहाँ बेचूँ", "सरसों पंजाब"]
+                         : ["onion price in Maharashtra", "wheat, 40 quintal", "where to sell potato", "mustard in Rajasthan"];
+  const steps = hi ? ["आपका सवाल समझ रहे हैं", "data.gov.in (Agmarknet) से आज के भाव", "हर मंडी की दूरी नाप रहे हैं", "हाथ में आने वाली रकम से क्रम"]
+                   : ["Understanding your question", "Fetching today's prices from data.gov.in (Agmarknet)", "Measuring road distance to each mandi", "Ranking by money in your hand"];
   const r = m.data;
   const name = (k: string) => { const c = marketCrops.find((x) => x.key === k); return c ? (hi && c.name_hi ? c.name_hi : c.name) : k; };
   const others = marketCrops.filter((c) => !mine.includes(c.key));
@@ -44,7 +52,11 @@ export function SellView() {
     <div className="mx-auto max-w-6xl">
       <PageHeader icon={HandCoins} title={hi ? "मंडी में कहाँ बेचें" : "Where to sell"}
                   subtitle={hi ? "आस-पास की मंडियों के आज के भाव — भाड़ा और मंडी खर्च काटकर आपके हाथ में कितना आएगा।" : "Today's prices at nearby mandis — and how much reaches your hand after transport and market charges."} />
-      <Card className="space-y-5 p-5">
+      <div className="mb-5">
+        <SearchBar label={hi ? "मंडी भाव खोजें" : "Search mandi prices"} value={query} onSubmit={setQuery} busy={m.isFetching} suggestions={suggestions}
+                   placeholder={hi ? "जैसे: नासिक में प्याज़ का भाव, 40 क्विंटल" : "e.g. onion price in Maharashtra, 40 quintal"} />
+      </div>
+      {!query && <Card className="space-y-5 p-5">
         <div>
           <p className="mb-2 text-sm font-bold">{hi ? "1. कौन सी फसल बेचनी है?" : "1. Which crop are you selling?"}</p>
           <div className="flex flex-wrap items-center gap-2">
@@ -73,19 +85,23 @@ export function SellView() {
             <div><Label>{t("sell.transport")}</Label><Input type="number" min={0} max={50} step={0.1} value={transport} onChange={(e) => setTransport(Math.max(0, Number(e.target.value) || 0))} /></div>
           </div>
         </details>
-      </Card>
+      </Card>}
 
-      {m.isPending && <div className="mt-6 space-y-3"><div className="skeleton h-36 rounded-2xl" /><div className="skeleton h-64 rounded-2xl" /></div>}
-      {m.isError && <div className="mt-4"><ErrorState message={(m.error as Error).message} onRetry={() => m.refetch()} /></div>}
-      {r && (
+      {m.isFetching && <div className="mt-6"><SearchProgress key={`${query}-${crop}`} steps={steps} /></div>}
+      {m.isError && !m.isFetching && <div className="mt-4"><ErrorState message={(m.error as Error).message} onRetry={() => m.refetch()} /></div>}
+      {r && !m.isFetching && !m.isError && (
         <div className="mt-6 space-y-4">
+          <ResultsHeading query={r.query ?? ""} count={r.markets.length} onClear={() => setQuery("")}
+                          suggestedLabel={hi ? `${name(r.crop)} — ${r.state ?? "भारत"} की मंडियां` : `${name(r.crop)} — mandis in ${r.state ?? "India"}`} />
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={r.data.source === "snapshot" ? "amber" : "leaf"}>
               {r.data.source === "snapshot" ? t("sell.snapshot", { date: r.data.snapshot_date ?? "" }) : t("sell.live")}
             </Badge>
             {r.summary.count > 0 && <Badge>{n(t("sell.range", { min: Math.round(r.summary.min!).toLocaleString("en-IN"), max: Math.round(r.summary.max!).toLocaleString("en-IN"), n: r.summary.count }))}</Badge>}
             {r.msp && <Badge tone="ink">{t("sell.msp")} {n(inr(r.msp))} · {r.msp_basis}</Badge>}
+            {r.summary.median != null && <Badge>{hi ? "बीच का भाव" : "Median"} {n(inr(r.summary.median))}</Badge>}
           </div>
+          {r.trace && <HowWeGotThis trace={r.trace} defaultOpen={!!r.query} />}
           {!r.markets.length ? <Card className="p-6 text-ink-2">{t("sell.none")}</Card> : (
             <>
               {r.best && (
