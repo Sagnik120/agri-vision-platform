@@ -12,12 +12,14 @@ export function useHealth() {
 }
 
 /** Live pill showing whether the AI server is reachable and which mode it runs in. */
-export function ServerStatus({ className }: { className?: string }) {
+/** `quiet`: farmer-facing — say nothing while things work, only speak up when offline. */
+export function ServerStatus({ className, quiet = false }: { className?: string; quiet?: boolean }) {
   const { t } = useI18n();
   const { data, isError, isPending } = useHealth();
 
   const state = isPending ? "checking" : isError ? "offline" : data?.cloud_ready ? "cloud" : "edge";
   const label = { checking: t("status.checking"), offline: t("status.offline"), cloud: t("status.cloud"), edge: t("status.edge") }[state];
+  if (quiet && state !== "offline") return null;
   const dot = { checking: "bg-ink-3", offline: "bg-brick", cloud: "bg-sage", edge: "bg-ochre" }[state];
 
   return (

@@ -2,39 +2,43 @@
 @import "tw-animate-css";
 
 /* =============================================================================
-   Agri-Vision design tokens — "Field Journal"
-   Warm paper, leaf green, turmeric accent, soil ink. Light theme only.
+   Agri-Vision design tokens — "Field Office"
+   Calm institutional palette: neutral paper, deep forest green, harvest gold, soil ink. Light theme only.
    ============================================================================= */
 
 :root {
-  --paper: #faf8f3;
-  --paper-2: #f3f0e8;
-  --paper-3: #ebe6da;
+  --paper: #f6f6f1;
+  --paper-2: #eeeee6;
+  --paper-3: #e4e3d9;
   --surface: #ffffff;
-  --ink: #1f2a24;
-  --ink-2: #3e4b43;
-  --ink-3: #6b766f;
-  --line: #e4ded1;
-  --line-2: #d6cfbf;
+  --ink: #13201a;
+  --ink-2: #34433b;
+  --ink-3: #64716a;
+  --line: #e1e0d6;
+  --line-2: #cfcdc0;
 
-  --leaf: #2f5d3a;
-  --leaf-700: #234630;
-  --leaf-500: #3f7a4c;
-  --leaf-100: #dfeadb;
-  --leaf-50: #eef4ec;
+  --leaf: #1f5a3a;
+  --leaf-700: #153f28;
+  --leaf-500: #2e7a4e;
+  --leaf-100: #d6e7da;
+  --leaf-50: #ecf4ee;
+  --forest-900: #0d2318;
+  --forest-800: #12301f;
 
-  --ochre: #c8963e;
-  --ochre-700: #9a6f24;
-  --ochre-100: #f4e6c9;
-  --ochre-50: #faf3e4;
+  --ochre: #b7862c;
+  --ochre-700: #8a6316;
+  --ochre-100: #f0e2c2;
+  --ochre-50: #faf4e5;
 
   --sage: #5b8c5a;
-  --amber: #c98f1f;
-  --amber-50: #fbf2dd;
-  --brick: #b5523b;
-  --brick-50: #f7e6e0;
+  --amber: #b9820f;
+  --amber-50: #fbf2dc;
+  --brick: #a9442f;
+  --brick-50: #f8e7e2;
+  --sky: #2f6f95;
+  --sky-50: #e8f1f7;
 
-  --radius: 0.875rem;
+  --radius: 0.75rem;
 
   /* shadcn semantic aliases */
   --background: var(--paper);
@@ -90,6 +94,10 @@
   --color-amber-50: var(--amber-50);
   --color-brick: var(--brick);
   --color-brick-50: var(--brick-50);
+  --color-sky: var(--sky);
+  --color-sky-50: var(--sky-50);
+  --color-forest-900: var(--forest-900);
+  --color-forest-800: var(--forest-800);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -117,7 +125,7 @@
   --color-d-sheet: var(--d-sheet);
 
   --font-sans: var(--font-manrope), var(--font-deva-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-fraunces), var(--font-deva-serif), ui-serif, Georgia, serif;
+  --font-display: var(--font-serif), var(--font-deva-serif), ui-serif, Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --radius-sm: calc(var(--radius) * 0.5);
@@ -177,19 +185,8 @@
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "ss01", "cv11";
   }
-  /* Faint paper grain — gives the page a printed, human feel. */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    opacity: 0.35;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.16 0 0 0 0 0.14 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
   h1, h2, h3 {
     @apply font-display tracking-tight text-ink;
-    font-variation-settings: "SOFT" 50, "opsz" 96;
     text-wrap: balance;
   }
   ::selection {
