@@ -94,10 +94,25 @@ def detect_crop(text: str) -> str | None:
     return None
 
 
+# Hindi (Devanagari) names and common short forms for states farmers type or say.
+STATE_ALIASES = {
+    "उत्तर प्रदेश": "Uttar Pradesh", "यूपी": "Uttar Pradesh", " up ": "Uttar Pradesh", "मध्य प्रदेश": "Madhya Pradesh",
+    " mp ": "Madhya Pradesh", "महाराष्ट्र": "Maharashtra", "पंजाब": "Punjab", "हरियाणा": "Haryana", "राजस्थान": "Rajasthan",
+    "बिहार": "Bihar", "गुजरात": "Gujarat", "कर्नाटक": "Karnataka", "तमिलनाडु": "Tamil Nadu", "तमिल नाडु": "Tamil Nadu",
+    "आंध्र प्रदेश": "Andhra Pradesh", "तेलंगाना": "Telangana", "पश्चिम बंगाल": "West Bengal", "ओडिशा": "Odisha",
+    "उड़ीसा": "Odisha", "छत्तीसगढ़": "Chhattisgarh", "झारखंड": "Jharkhand", "असम": "Assam", "केरल": "Kerala",
+    "उत्तराखंड": "Uttarakhand", "हिमाचल प्रदेश": "Himachal Pradesh", "हिमाचल": "Himachal Pradesh",
+}
+
+
 def detect_state(text: str) -> str | None:
     low = (text or "").lower()
     for st in catalog.INDIAN_STATES:
         if st.lower() in low:
+            return st
+    padded = f" {low} "
+    for alias, st in STATE_ALIASES.items():
+        if alias in padded and st in catalog.INDIAN_STATES:
             return st
     return None
 

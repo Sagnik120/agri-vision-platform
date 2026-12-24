@@ -91,7 +91,8 @@ def handle(farm_id: str, session_id: str, image_path: str, ext: str, lang: str, 
     return _diagnose(farm_id, session_id, image_path, ext, detected, lang, note, user_text)
 
 
-def confirm(farm_id: str, session_id: str, choice: str, lang: str) -> dict:
+def confirm(farm_id: str, session_id: str, choice: str, lang: str, user_text: str | None = None) -> dict:
+    """choice: use_detected | cancel. user_text: the farmer's own words when they answered by typing/speaking."""
     st = dialogue.load(farm_id, session_id)
     pend = st.get("pending_photo")
     if not pend:
@@ -103,16 +104,33 @@ def confirm(farm_id: str, session_id: str, choice: str, lang: str) -> dict:
     if choice != "use_detected" or not path.exists():
         path.unlink(missing_ok=True)
         expected = pend["expected"]
-        return _reply(farm_id, session_id, L(lang, "I'll send another photo", "मैं दूसरी फोटो भेजूँगा"),
+        return _reply(farm_id, session_id, user_text or L(lang, "I'll send another photo", "मैं दूसरी फोटो भेजूँगा"),
                       L(lang, f"Okay — send a clear photo of your {_kind(expected, lang)} when ready.",
                         f"ठीक है — तैयार हों तो अपने {_kind(expected, lang)} की साफ़ फोटो भेजें।"),
                       lang, status="cancelled", state_updates={"expect_photo": expected},
                       quick=[L(lang, "📷 Send a photo", "📷 फोटो भेजें")])
     try:
         return _diagnose(farm_id, session_id, str(path), pend["ext"], pend["detected"], lang, pend.get("note") or "",
-                         L(lang, f"Check it as {_kind(pend['detected'], lang)}", f"{_kind(pend['detected'], lang)} के रूप में जाँचें"))
+                         user_text or L(lang, f"Check it as {_kind(pend['detected'], lang)}", f"{_kind(pend['detected'], lang)} के रूप में जाँचें"))
     finally:
         path.unlink(missing_ok=True)
+
+
+def actions_for(pend: dict, lang: str) -> list[dict]:
+    d, e = pend["detected"], pend["expected"]
+    return [{"label": L(lang, f"Check it as {_kind(d, lang)}", f"{_kind(d, lang)} के रूप में जाँचें"), "choice": "use_detected"},
+            {"label": L(lang, f"I'll send a {_kind(e, lang)} photo", f"मैं {_kind(e, lang)} की फोटो भेजूँगा"), "choice": "cancel"}]
+
+
+def explain_mismatch(farm_id: str, session_id: str, user_text: str, lang: str) -> dict:
+    """The farmer asked to check the *expected* kind with a photo of the other kind: explain, keep the photo pending."""
+    pend = dialogue.load(farm_id, session_id).get("pending_photo") or {}
+    d, e = pend.get("detected", "crop"), pend.get("expected", "livestock")
+    answer = L(lang, f"The photo you sent shows a {_kind(d, lang)}, so I can't check your {_kind(e, lang)} from it. "
+                     f"Please send a photo of the {_kind(e, lang)} — or I can check this photo as a {_kind(d, lang)}.",
+               f"आपकी भेजी फोटो में {_kind(d, lang)} दिख रही है, इसलिए उससे {_kind(e, lang)} की जाँच नहीं हो सकती। "
+               f"कृपया {_kind(e, lang)} की फोटो भेजें — या मैं इसी फोटो को {_kind(d, lang)} के रूप में जाँच दूँ।")
+    return _reply(farm_id, session_id, user_text, answer, lang, status="mismatch", photo_actions=actions_for(pend, lang))
 
 
 def _diagnose(farm_id: str, session_id: str, image_path: str, ext: str, domain: str, lang: str, note: str, user_text: str) -> dict:
@@ -154,10 +172,13 @@ def compose(r: dict, lang: str, ctx: dict | None = None) -> str:
     certainty = r.get("certainty")
     healthy = "healthy" in cond.lower()
     unsure = certainty == "insufficient_evidence" or cond.lower() == "unknown"
-    summary = assistant._translate(r.get("summary") or "") if lang == "hi" else (r.get("summary") or "")
+    summary = r.get("summary") or ""
+    if summary.startswith("Error"):
+        summary = ""
     actions = [a for a in (r.get("actions") or []) if a][:4]
     if lang == "hi":
-        actions = [assistant._translate(a) for a in actions]
+        out = assistant.translate_many_hi([summary, *actions])
+        summary, actions = out[0], out[1:]
     if unsure:
         head = L(lang, "I'm not sure what this is, so I won't guess.", "मुझे पक्का नहीं पता यह क्या है, इसलिए मैं अंदाज़ा नहीं लगाऊँगा।")
     elif healthy:
@@ -167,7 +188,7 @@ def compose(r: dict, lang: str, ctx: dict | None = None) -> str:
                 "possible": L(lang, "possibly", "संभवतः")}.get(certainty or "", L(lang, "possibly", "संभवतः"))
         head = L(lang, f"This is {sure} **{cond}** ({conf}% confidence).", f"यह {sure} **{cond}** है ({conf}% भरोसा)।")
     lines = [head]
-    if summary and not summary.startswith("Error"):
+    if summary:
         lines.append(summary)
     lines += [f"• {a}" for a in actions]
     if r.get("warning"):
