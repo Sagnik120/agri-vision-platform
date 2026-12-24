@@ -7,12 +7,41 @@ export type Domain = "crop" | "livestock";
 export type DomainChoice = Domain | "auto";
 export type Route = "local" | "cloud";
 
+export type Irrigation = "rainfed" | "limited" | "assured";
+export interface FarmDetails {
+  district: string | null;
+  acres: number | null;
+  irrigation: Irrigation | null;
+  crops: string[];
+  animals: Record<string, number>;
+  owns_land: boolean | null;
+  category: "general" | "obc" | "sc" | "st" | null;
+  is_woman: boolean | null;
+  language: "en" | "hi" | null;
+}
 export interface Farmer {
   farm_id: string;
   phone: string;
   name: string;
   region: string | null;
   created_at: string;
+  details?: FarmDetails;
+  profile_complete?: boolean;
+}
+export type FarmerPatch = Partial<Omit<FarmDetails, "crops" | "animals">> & { region?: string; crops?: string[]; animals?: Record<string, number> };
+export interface DemoPersona { id: string; name: string; region: string; district: string; summary: string; language: "en" | "hi" }
+export interface TodayTask { key: string; title: string; title_hi?: string; detail: string; due_date: string; state: string }
+export interface Today {
+  name: string; today: string; season: "kharif" | "rabi" | "zaid"; state: string | null; place: string | null;
+  profile_complete: boolean; missing: string[];
+  plans: { plan_id: number; crop: string; crop_name: string; crop_name_hi?: string; day: number; duration_days: number; progress: number;
+           stage: string; stage_hi?: string; harvest_date: string; due_now: TodayTask[] }[];
+  animals: number;
+  animals_due: { animal_id: string; tag: string | null; species: string; key: string; title: string; title_hi?: string; state: string; due_date: string }[];
+  crop_ideas: { key: string; name: string; name_hi?: string; duration_days: number; net_per_acre: number }[];
+  schemes: { id: string; name: string; name_hi?: string; benefit: string; benefit_hi?: string; url: string; sure: boolean }[];
+  my_crops: string[];
+  recent_checks: { id: number; condition: string; domain: string; created_at: string }[];
 }
 
 export interface Session {
