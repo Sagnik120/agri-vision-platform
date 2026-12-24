@@ -7,7 +7,7 @@ import re
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 
-from src.api import hardening, otp, repository
+from src.api import demo, hardening, otp, repository
 from src.api.config import settings
 from src.api.security import issue_token, read_token
 from src.zone3_memory.db import auth
@@ -129,3 +129,25 @@ def login(body: LoginIn, request: Request) -> dict:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong PIN for this number. Please try again.")
     hardening.LOGIN_FAILS_PER_PHONE.reset(body.phone)
     return _session(farm_id)
+
+
+# ---- Demo accounts (one tap, no OTP) — AGRIVISION_DEMO_LOGIN; refused in production ----------------------------
+
+class DemoIn(BaseModel):
+    persona: str = Field(pattern=r"^[a-z]{2,20}$")
+
+
+@router.get("/demo")
+def demo_personas() -> dict:
+    if not demo.enabled():
+        return {"enabled": False, "personas": []}
+    return {"enabled": True, "personas": demo.personas(), "pin": demo.DEMO_PIN}
+
+
+@router.post("/demo")
+def demo_login(body: DemoIn) -> dict:
+    if not demo.enabled():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Demo accounts are turned off.")
+    if body.persona not in demo.PERSONAS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown demo account.")
+    return _session(demo.ensure(body.persona))
