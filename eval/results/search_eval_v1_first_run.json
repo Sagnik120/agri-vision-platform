@@ -1,0 +1,6 @@
+{
+ "_note": "First run of eval/search_eval.py, before Hindi (Devanagari) state names were added to src/saathi/intents.py. Kept for the before/after record.",
+ "understanding": {"n": 23, "exact_match_pct": 95.7,
+  "failures": [{"query": "गेहूं का भाव उत्तर प्रदेश", "got": {"crop": "wheat", "state": null, "quantity_qtl": null}}]},
+ "schemes": {"n": 20, "top1_pct": 100.0, "top3_pct": 100.0, "baseline_keyword_only": {"top1_pct": 70.0, "top3_pct": 75.0}}
+}

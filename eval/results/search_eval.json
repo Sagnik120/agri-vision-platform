@@ -1,0 +1,18 @@
+{
+ "understanding": {
+  "n": 23,
+  "exact_match_pct": 100.0,
+  "failures": []
+ },
+ "schemes": {
+  "n": 20,
+  "top1_pct": 100.0,
+  "top3_pct": 100.0,
+  "baseline_keyword_only": {
+   "top1_pct": 70.0,
+   "top3_pct": 75.0
+  },
+  "failures": []
+ },
+ "caveat": "Hand labels written with the feature (in-sample); Gemini off. Measures rule coverage, not generalisation."
+}
