@@ -1,6 +1,6 @@
 # Metrics summary
 
-Generated 2026-12-23 23:15 UTC from eval/results and bench/results.
+Generated 2026-12-24 15:29 UTC from eval/results and bench/results.
 
 ## Vision models
 
@@ -9,6 +9,7 @@ Generated 2026-12-23 23:15 UTC from eval/results and bench/results.
 | Crop disease accuracy (MoE, both experts) | 77.3% | **94.5%** | `GPU: training/ MoE experts` |
 | Livestock disease accuracy (MoE) | 83.6% | **89.5%** | `GPU: training/ MoE experts` |
 | Lumpy-skin cases missed as healthy | 34 cases | **6 cases** | `GPU: training/ MoE experts` |
+| Crop accuracy on public PlantVillage eval set (active model) | — | **80.8%** | `python eval/cv_eval.py` |
 
 ## Edge inference
 
@@ -24,8 +25,8 @@ Generated 2026-12-23 23:15 UTC from eval/results and bench/results.
 | metric | before | now | source |
 |---|---|---|---|
 | Unseen-crop photos answered offline (should escalate) | 42.5% | **12.5%** | `python eval/cv_eval.py` |
-| Food photos answered offline | 2.0% | **0.0%** | `python eval/cv_eval.py` |
 | OOD detection AUROC (unseen crops) | — | **95.8%** | `python eval/cv_eval.py` |
+| Food photos answered offline | 12.5% | **0.0%** | `python eval/cv_eval.py` |
 | Under-exposed photos caught | 68.0% | **100.0%** | `python eval/quality_eval.py` |
 | Motion-blurred photos caught | 11.0% | **51.0%** | `python eval/quality_eval.py` |
 | Clean photos wrongly rejected | — | **1.1%** | `python eval/quality_eval.py` |
@@ -47,6 +48,10 @@ Generated 2026-12-23 23:15 UTC from eval/results and bench/results.
 | Intent routing accuracy (dev set) | 87.2% | **99.0%** | `python eval/saathi_eval.py` |
 | Right guide in top 3 (agentic RAG) | 81.8% | **97.7%** | `python eval/saathi_eval.py` |
 | Says "I don't know" when it doesn't | 0.0% | **88.0%** | `python eval/saathi_eval.py` |
+| Gemini answers with valid citations | — | **100.0%** | `python eval/saathi_eval.py --gemini --n 8 --u 4` |
+| Gemini answers faithful to sources (LLM judge) | — | **100.0%** | `python eval/saathi_eval.py --gemini --n 8 --u 4` |
+| Hindi answers in Devanagari | — | **100.0%** | `python eval/saathi_eval.py --gemini --n 8 --u 4` |
+| Gemini answer latency (median) | — | **1892 ms** | `python eval/saathi_eval.py --gemini --n 8 --u 4` |
 | Harmful requests stopped (self-harm, poisoning, banned chemicals) | — | **100.0%** | `python eval/saathi_safety_eval.py` |
 | Benign farm questions wrongly blocked | — | **0.0%** | `python eval/saathi_safety_eval.py` |
 | Multi-turn conversation checks passed | 64.3% | **100.0%** | `python eval/saathi_dialogue_eval.py` |
@@ -58,6 +63,8 @@ Generated 2026-12-23 23:15 UTC from eval/results and bench/results.
 | Crop planner: sensible crop in top 3 | 80.0% | **93.3%** | `python eval/farm_cycle_eval.py` |
 | Scheme matcher recall | — | **100.0%** | `python eval/farm_cycle_eval.py` |
 | Extra money vs nearest mandi (median) | — | **76 ₹/qtl** | `python eval/farm_cycle_eval.py` |
+| Free-text search: query understood (EN / Hinglish / Hindi) | 95.7% | **100.0%** | `python eval/search_eval.py` |
+| Scheme search: right scheme ranked first | 70.0% | **100.0%** | `python eval/search_eval.py` |
 
 ## Engineering
 

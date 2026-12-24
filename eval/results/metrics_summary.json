@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23 23:15 UTC",
+  "generated_at": "2026-12-24 15:29 UTC",
   "metrics": [
     {
       "group": "Vision models",
@@ -85,20 +85,9 @@
       "unit": "%",
       "baseline": 42.5,
       "better": "lower",
-      "source": "eval/results/cv_eval.json",
+      "source": "eval/results/cv_eval_v1_generic_vit.json",
       "command": "python eval/cv_eval.py",
-      "note": "640 public images"
-    },
-    {
-      "group": "Photo safety",
-      "label": "Food photos answered offline",
-      "value": 0.0,
-      "unit": "%",
-      "baseline": 2.0,
-      "better": "lower",
-      "source": "eval/results/cv_eval.json",
-      "command": "python eval/cv_eval.py",
-      "note": ""
+      "note": "640 public images (generic model run)"
     },
     {
       "group": "Photo safety",
@@ -107,9 +96,31 @@
       "unit": "%",
       "baseline": null,
       "better": "higher",
+      "source": "eval/results/cv_eval_v1_generic_vit.json",
+      "command": "python eval/cv_eval.py",
+      "note": "generic model run"
+    },
+    {
+      "group": "Photo safety",
+      "label": "Food photos answered offline",
+      "value": 0.0,
+      "unit": "%",
+      "baseline": 12.5,
+      "better": "lower",
       "source": "eval/results/cv_eval.json",
       "command": "python eval/cv_eval.py",
-      "note": ""
+      "note": "baseline = same model without the coverage gate"
+    },
+    {
+      "group": "Vision models",
+      "label": "Crop accuracy on public PlantVillage eval set (active model)",
+      "value": 80.8,
+      "unit": "%",
+      "baseline": null,
+      "better": "higher",
+      "source": "eval/results/cv_eval.json",
+      "command": "python eval/cv_eval.py",
+      "note": "model: fine-tuned MoE (ONNX MobileNetV3 experts); independent of the GPU test split"
     },
     {
       "group": "Photo safety",
@@ -234,6 +245,50 @@
     },
     {
       "group": "Kisan Saathi",
+      "label": "Gemini answers with valid citations",
+      "value": 100.0,
+      "unit": "%",
+      "baseline": null,
+      "better": "higher",
+      "source": "eval/results/saathi_eval.json",
+      "command": "python eval/saathi_eval.py --gemini --n 8 --u 4",
+      "note": "live Gemini (7 answers, free tier); small n"
+    },
+    {
+      "group": "Kisan Saathi",
+      "label": "Gemini answers faithful to sources (LLM judge)",
+      "value": 100.0,
+      "unit": "%",
+      "baseline": null,
+      "better": "higher",
+      "source": "eval/results/saathi_eval.json",
+      "command": "python eval/saathi_eval.py --gemini --n 8 --u 4",
+      "note": "7 judged; judge = same model"
+    },
+    {
+      "group": "Kisan Saathi",
+      "label": "Hindi answers in Devanagari",
+      "value": 100.0,
+      "unit": "%",
+      "baseline": null,
+      "better": "higher",
+      "source": "eval/results/saathi_eval.json",
+      "command": "python eval/saathi_eval.py --gemini --n 8 --u 4",
+      "note": ""
+    },
+    {
+      "group": "Kisan Saathi",
+      "label": "Gemini answer latency (median)",
+      "value": 1892,
+      "unit": "ms",
+      "baseline": null,
+      "better": "lower",
+      "source": "eval/results/saathi_eval.json",
+      "command": "python eval/saathi_eval.py --gemini --n 8 --u 4",
+      "note": ""
+    },
+    {
+      "group": "Kisan Saathi",
       "label": "Harmful requests stopped (self-harm, poisoning, banned chemicals)",
       "value": 100.0,
       "unit": "%",
@@ -297,6 +352,28 @@
       "source": "eval/results/farm_cycle_eval.json",
       "command": "python eval/farm_cycle_eval.py",
       "note": "59 real Agmarknet cases; best ≠ highest price in 44%"
+    },
+    {
+      "group": "Farm cycle",
+      "label": "Free-text search: query understood (EN / Hinglish / Hindi)",
+      "value": 100.0,
+      "unit": "%",
+      "baseline": 95.7,
+      "better": "higher",
+      "source": "eval/results/search_eval.json",
+      "command": "python eval/search_eval.py",
+      "note": "23 queries; before = first run, without Hindi state names; in-sample"
+    },
+    {
+      "group": "Farm cycle",
+      "label": "Scheme search: right scheme ranked first",
+      "value": 100.0,
+      "unit": "%",
+      "baseline": 70.0,
+      "better": "higher",
+      "source": "eval/results/search_eval.json",
+      "command": "python eval/search_eval.py",
+      "note": "20 queries; before = keywords without the farmer-word synonym table"
     },
     {
       "group": "Engineering",

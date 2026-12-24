@@ -33,3 +33,15 @@ two injection rules) are labelled in-sample.
 | `eval/summarize_metrics.py` | Collects all eval/bench numbers into `results/metrics_summary.{json,md}` (shown in Admin → AI metrics) | — |
 
 Browser E2E (Playwright) lives in `frontend/e2e/`; see SETUP_GUIDE §9.
+
+### Free-text search eval (`eval/search_eval.py`, offline)
+
+| Metric | Before | Now | n |
+|---|---|---|---|
+| Query understood (EN / Hinglish / Hindi): exact filter match | 95.7% (first run) | **100%** | 23 |
+| Scheme search: right scheme ranked first | 70% (keywords only) | **100%** | 20 |
+| Scheme search: right scheme in top 3 | 75% (keywords only) | **100%** | 20 |
+
+In-sample hand labels, with Gemini off. Results are in `eval/results/search_eval.{json,md}`; the first run is kept in
+`search_eval_v1_first_run.json`.
+
