@@ -257,3 +257,33 @@ def test_public_sample_key_pages_and_dedupes(monkeypatch):
     rows, meta = market.fetch_prices("wheat", None)
     assert len(calls) == market.SAMPLE_PAGES and all(c["limit"] == 10 for c in calls)
     assert meta["key_type"] == "public_sample" and meta["source"] == "live" and len(rows) == 15
+
+
+def test_market_widens_to_all_india_when_state_has_no_reports(monkeypatch):
+    from src.farm_cycle import market
+
+    def fake_fetch(crop, state, limit=500):
+        if state:
+            return [], {"source": "unavailable", "commodity": "Tomato"}
+        return ([{"state": "Punjab", "district": "Ropar", "market": "A", "modal_price": 2000},
+                 {"state": "Delhi", "district": "Delhi", "market": "B", "modal_price": 1800}],
+                {"source": "live", "commodity": "Tomato"})
+    monkeypatch.setattr(market, "fetch_prices", fake_fetch)
+    monkeypatch.setattr(market, "geocode", lambda q: None)
+    r = market.best_markets("tomato", "Uttar Pradesh", None)
+    assert r["markets"] and r["data"]["fallback_from_state"] == "Uttar Pradesh"
+    assert r["requested_state"] == "Uttar Pradesh" and r["state"] is None
+    assert any(s["step"] == "widen" for s in r["trace"])
+
+
+def test_saathi_market_reply_never_dead_ends_when_widened(monkeypatch):
+    from src.farm_cycle import market
+    from src.saathi import assistant
+    monkeypatch.setattr(market, "best_markets", lambda *a, **k: {
+        "markets": [{"market": "X"}], "summary": {"count": 3, "min": 1500, "max": 2500, "median": 2000},
+        "best": {"market": "Far", "district": "D", "modal_price": 2500, "net_per_qtl": 900, "distance_km": 2300},
+        "msp": None, "insight": "far insight", "msp_tip": None,
+        "data": {"source": "live", "fallback_from_state": "Uttar Pradesh"}})
+    text, card, _ = assistant.tool_market("tomato", "Uttar Pradesh", "Agra", "en")
+    assert "Uttar Pradesh" in text and "2,000" in text
+    assert "Far" not in text and "far insight" not in text  # a 2,300 km "best" mandi is not shown

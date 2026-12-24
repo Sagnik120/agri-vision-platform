@@ -217,3 +217,14 @@ def test_lifespan_runs_startup_hooks(tmp_path, monkeypatch):
     with TestClient(app):
         pass
     assert called == [True]
+
+
+def test_domain_mismatch_guard():
+    from src.api.diagnosis_service import domain_mismatch
+    assert domain_mismatch("crop", "foot_and_mouth_disease")
+    assert domain_mismatch("livestock", "Tomato Bacterial Spot")
+    assert domain_mismatch("livestock", "Peach___Bacterial_spot")
+    assert not domain_mismatch("crop", "Tomato Late blight")
+    assert not domain_mismatch("livestock", "lumpy_skin_disease")
+    assert not domain_mismatch("livestock", "foot rot")
+    assert not domain_mismatch("crop", "Cowpea mosaic")

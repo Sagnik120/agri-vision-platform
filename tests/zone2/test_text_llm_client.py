@@ -53,6 +53,7 @@ def test_client_is_shared_per_key(monkeypatch):
 
 
 def test_search_quota_pauses_search_but_not_text(monkeypatch):
+    monkeypatch.setenv("GEMINI_SEARCH_RPD", "40")  # independent of the local .env (search may be off there)
     models = _Models(fail_search=True)
     monkeypatch.setattr(text_llm, "_client", lambda: type("C", (), {"models": models})())
     for _ in range(4):
