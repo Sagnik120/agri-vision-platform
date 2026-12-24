@@ -1,51 +1,82 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { HandCoins, Lightbulb, MapPin, Trophy } from "lucide-react";
-import { useState } from "react";
+import Link from "next/link";
+import { useState, useSyncExternalStore } from "react";
 
-import { ErrorState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/feedback/empty-state";
 import { Badge, Card } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/field";
 import { farmCycleApi } from "@/core/api/farm-cycle";
+import { cn } from "@/lib/utils";
 import { useI18n } from "@/providers/language-provider";
 import { useSession } from "@/providers/session-provider";
 
 import { inr, PageHeader } from "./page-header";
 import { stateFromRegion, useCatalog } from "./queries";
 
+const QTY = [5, 10, 25, 50, 100];
+
 export function SellView() {
   const { t, n, lang } = useI18n();
+  const hi = lang === "hi";
   const { farmer } = useSession();
   const catalog = useCatalog();
-  const [crop, setCrop] = useState("wheat");
+  const urlCrop = useSyncExternalStore(() => () => {}, () => new URLSearchParams(window.location.search).get("crop") ?? "", () => "");
+  const marketCrops = (catalog.data?.crops ?? []).filter((c) => c.has_market);
+  const mine = (farmer?.details?.crops ?? []).filter((k) => marketCrops.some((c) => c.key === k));
+  const [cropSel, setCrop] = useState<string | null>(null);
+  const crop = cropSel ?? (marketCrops.some((c) => c.key === urlCrop) ? urlCrop : mine[0] ?? "wheat");
   const [state, setState] = useState("");
   const [qty, setQty] = useState(10);
   const [transport, setTransport] = useState(1);
-  const m = useMutation({ mutationFn: () => farmCycleApi.market(crop, chosenState || null, qty, transport) });
   const states = catalog.data?.states ?? [];
   const chosenState = state || stateFromRegion(farmer?.region, states) || "";
+  const m = useQuery({ queryKey: ["market", crop, chosenState || null, qty, transport], queryFn: () => farmCycleApi.market(crop, chosenState || null, qty, transport),
+                       enabled: !!catalog.data, staleTime: 30 * 60_000 });
   const r = m.data;
+  const name = (k: string) => { const c = marketCrops.find((x) => x.key === k); return c ? (hi && c.name_hi ? c.name_hi : c.name) : k; };
+  const others = marketCrops.filter((c) => !mine.includes(c.key));
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader icon={HandCoins} title={t("sell.title")} subtitle={t("sell.subtitle")} />
-      <Card className="p-5">
-        <form className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
-          <div><Label>{t("sell.crop")}</Label>
-            <Select value={crop} onChange={(e) => setCrop(e.target.value)}>
-              {(catalog.data?.crops ?? []).filter((c) => c.has_market).map((c) => <option key={c.key} value={c.key}>{lang === "hi" && c.name_hi ? c.name_hi : c.name}</option>)}
-            </Select></div>
-          <div><Label>{t("sell.state")}</Label>
-            <Select value={chosenState} onChange={(e) => setState(e.target.value)}><option value="">—</option>{states.map((s) => <option key={s}>{s}</option>)}</Select></div>
-          <div><Label>{t("sell.qty")}</Label><Input type="number" min={1} value={qty} onChange={(e) => setQty(Number(e.target.value) || 1)} /></div>
-          <div><Label>{t("sell.transport")}</Label><Input type="number" min={0} step={0.1} value={transport} onChange={(e) => setTransport(Number(e.target.value) || 0)} /></div>
-          <Button type="submit" loading={m.isPending}><HandCoins /> {t("sell.submit")}</Button>
-        </form>
+      <PageHeader icon={HandCoins} title={hi ? "मंडी में कहाँ बेचें" : "Where to sell"}
+                  subtitle={hi ? "आस-पास की मंडियों के आज के भाव — भाड़ा और मंडी खर्च काटकर आपके हाथ में कितना आएगा।" : "Today's prices at nearby mandis — and how much reaches your hand after transport and market charges."} />
+      <Card className="space-y-5 p-5">
+        <div>
+          <p className="mb-2 text-sm font-bold">{hi ? "1. कौन सी फसल बेचनी है?" : "1. Which crop are you selling?"}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {mine.map((k) => (
+              <button key={k} onClick={() => setCrop(k)} className={cn("rounded-full border px-4 py-1.5 text-sm font-bold", crop === k ? "border-leaf bg-leaf text-paper" : "border-line hover:border-leaf")}>{name(k)}</button>
+            ))}
+            <Select aria-label={t("sell.crop")} value={mine.includes(crop) ? "" : crop} onChange={(e) => e.target.value && setCrop(e.target.value)} className="h-9 w-auto min-w-40">
+              <option value="">{mine.length ? (hi ? "दूसरी फसल…" : "Other crop…") : (hi ? "फसल चुनें…" : "Choose crop…")}</option>
+              {others.map((c) => <option key={c.key} value={c.key}>{name(c.key)}</option>)}
+            </Select>
+          </div>
+          {!mine.length && <p className="mt-2 text-xs text-ink-3"><Link href="/settings#farm" className="font-bold text-leaf underline">{hi ? "अपनी फसलें प्रोफ़ाइल में जोड़ें" : "Add your crops to your profile"}</Link> {hi ? "— अगली बार एक टैप में।" : "— next time it's one tap."}</p>}
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-bold">{hi ? "2. कितना माल? (क्विंटल)" : "2. How much? (quintals)"}</p>
+          <div className="flex flex-wrap gap-2">
+            {QTY.map((q) => <button key={q} onClick={() => setQty(q)} className={cn("rounded-full border px-4 py-1.5 text-sm font-bold", qty === q ? "border-leaf bg-leaf text-paper" : "border-line hover:border-leaf")}>{n(String(q))}</button>)}
+            <Input type="number" min={1} max={10000} aria-label={t("sell.qty")} value={qty} onChange={(e) => setQty(Math.min(10000, Math.max(1, Number(e.target.value) || 1)))} className="h-9 w-24" />
+          </div>
+        </div>
+        <details className="text-sm">
+          <summary className="cursor-pointer font-semibold text-ink-2">{hi ? "राज्य और भाड़ा बदलें" : "Change state or transport cost"}</summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <div><Label>{t("sell.state")}</Label>
+              <Select value={chosenState} onChange={(e) => setState(e.target.value)}><option value="">—</option>{states.map((s) => <option key={s}>{s}</option>)}</Select></div>
+            <div><Label>{t("sell.transport")}</Label><Input type="number" min={0} max={50} step={0.1} value={transport} onChange={(e) => setTransport(Math.max(0, Number(e.target.value) || 0))} /></div>
+          </div>
+        </details>
       </Card>
 
-      {m.isError && <div className="mt-4"><ErrorState message={(m.error as Error).message} /></div>}
+      {m.isPending && <div className="mt-6 space-y-3"><div className="skeleton h-36 rounded-2xl" /><div className="skeleton h-64 rounded-2xl" /></div>}
+      {m.isError && <div className="mt-4"><ErrorState message={(m.error as Error).message} onRetry={() => m.refetch()} /></div>}
       {r && (
         <div className="mt-6 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -70,6 +101,9 @@ export function SellView() {
                       <p className="text-sm text-ink-2">{t("sell.inHand")} · {n(t("sell.total", { q: r.quantity_qtl }))}: {n(inr(r.best.net_total))}</p>
                     </div>
                   </div>
+                  <Button size="sm" variant="outline" className="mt-3" href={`/saathi?q=${encodeURIComponent(hi ? `${name(crop)} अभी बेचूँ या रुकूँ?` : `Should I sell my ${name(crop)} now or wait?`)}`}>
+                    {hi ? "अभी बेचें या रुकें? साथी से पूछें" : "Sell now or wait? Ask Saathi"}
+                  </Button>
                   {r.insight && <p className="mt-3 flex gap-2 text-sm text-ink"><Lightbulb className="mt-0.5 size-4 shrink-0 text-ochre" /> {r.insight}</p>}
                   {r.msp_tip && <p className="mt-2 text-sm text-brick">{r.msp_tip}</p>}
                 </Card>

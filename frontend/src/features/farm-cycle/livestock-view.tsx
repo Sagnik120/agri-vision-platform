@@ -20,7 +20,7 @@ const TONE = { overdue: "brick", due: "amber", ok: "leaf" } as const;
 const today = () => new Date().toISOString().slice(0, 10);
 
 function ReminderRow({ animal, r }: { animal: Animal; r: Reminder }) {
-  const { t, n } = useI18n();
+  const { t, n, lang } = useI18n();
   const qc = useQueryClient();
   const done = useMutation({
     mutationFn: () => farmCycleApi.recordCare(animal.animal_id, r.key, today()),
@@ -30,7 +30,7 @@ function ReminderRow({ animal, r }: { animal: Animal; r: Reminder }) {
     <li className="flex flex-wrap items-center gap-3 py-2.5">
       <Syringe className="size-4 text-ink-3" />
       <div className="min-w-0 flex-1">
-        <p className="font-semibold">{r.title}</p>
+        <p className="font-semibold">{lang === "hi" && r.title_hi ? r.title_hi : r.title}</p>
         <p className="text-xs text-ink-3">{r.note}</p>
         <p className="text-xs text-ink-2">{r.last_done ? n(t("live.last", { date: r.last_done })) : t("live.never")} · {n(t("live.nextDue", { date: r.due_date }))}</p>
       </div>
@@ -56,7 +56,7 @@ function AnimalCard({ a }: { a: Animal }) {
 }
 
 export function LivestockView() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const qc = useQueryClient();
   const herd = useHerd();
   const [species, setSpecies] = useState("cattle");
@@ -74,6 +74,13 @@ export function LivestockView() {
             : herd.isError ? <ErrorState message={(herd.error as Error).message} />
             : herd.data.animals.length ? herd.data.animals.map((a) => <AnimalCard key={a.animal_id} a={a} />)
             : <EmptyState title={t("live.empty")} body={t("live.emptyBody")} />}
+          <Card className="flex flex-wrap items-center justify-between gap-3 border-ochre-100 bg-ochre-50 p-4">
+            <span className="text-sm">{lang === "hi" ? "पशु बीमार लग रहा है? फोटो से जाँच करें या साथी को लक्षण बताएं।" : "Animal looks unwell? Check it with a photo, or tell Saathi the symptoms."}</span>
+            <span className="flex gap-2">
+              <Button size="sm" href="/check/animal">{t("nav.checkAnimal")}</Button>
+              <Button size="sm" variant="outline" href="/saathi">{lang === "hi" ? "साथी से पूछें" : "Ask Saathi"}</Button>
+            </span>
+          </Card>
           {herd.data && <p className="text-xs text-ink-3">{herd.data.note}</p>}
         </div>
         <div className="space-y-4">

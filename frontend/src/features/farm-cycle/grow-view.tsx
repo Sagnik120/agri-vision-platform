@@ -22,7 +22,7 @@ const TASK_TONE = { overdue: "brick", due: "amber", later: "neutral", done: "lea
 const ADV_TONE = { high: "border-brick bg-brick-50", medium: "border-amber bg-amber-50", info: "border-line bg-paper" } as const;
 
 function TaskRow({ plan, task }: { plan: CropPlan; task: PlanTask }) {
-  const { t, n } = useI18n();
+  const { t, n, lang } = useI18n();
   const qc = useQueryClient();
   const tick = useMutation({
     mutationFn: (done: boolean) => farmCycleApi.tickTask(plan.plan_id, task.key, done),
@@ -31,11 +31,11 @@ function TaskRow({ plan, task }: { plan: CropPlan; task: PlanTask }) {
   const done = task.state === "done";
   return (
     <li className="flex items-start gap-3 py-2">
-      <button onClick={() => tick.mutate(!done)} aria-label={task.title} className="mt-0.5 text-leaf disabled:opacity-50" disabled={tick.isPending}>
+      <button onClick={() => tick.mutate(!done)} aria-label={lang === "hi" && task.title_hi ? task.title_hi : task.title} className="mt-0.5 text-leaf disabled:opacity-50" disabled={tick.isPending}>
         {done ? <CheckCircle2 className="size-5" /> : <Circle className="size-5 text-ink-3" />}
       </button>
       <div className="min-w-0 flex-1">
-        <p className={cn("font-semibold", done && "text-ink-3 line-through")}>{task.title}</p>
+        <p className={cn("font-semibold", done && "text-ink-3 line-through")}>{lang === "hi" && task.title_hi ? task.title_hi : task.title}</p>
         {task.detail && <p className="text-sm text-ink-2">{task.detail}</p>}
       </div>
       <div className="shrink-0 text-right">
@@ -60,7 +60,7 @@ function PlanCard({ plan }: { plan: CropPlan }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-display text-2xl font-medium">{lang === "hi" && plan.crop_name_hi ? plan.crop_name_hi : plan.crop_name}</h3>
-          <p className="text-sm text-ink-2">{plan.stage}{plan.area_acres ? ` · ${plan.area_acres} acre` : ""}</p>
+          <p className="text-sm text-ink-2">{lang === "hi" && plan.stage_hi ? plan.stage_hi : plan.stage}{plan.area_acres ? ` · ${plan.area_acres} acre` : ""}</p>
         </div>
         <Badge tone="leaf"><Wheat /> {n(t("grow.harvest", { date: plan.harvest_date }))}</Badge>
       </div>
@@ -85,9 +85,10 @@ function AddPlan() {
   const { t, lang } = useI18n();
   const qc = useQueryClient();
   const catalog = useCatalog();
-  const [crop, setCrop] = useState("wheat");
+  const { farmer } = useSession();
+  const [crop, setCrop] = useState(farmer?.details?.crops?.[0] ?? "wheat");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [acres, setAcres] = useState("");
+  const [acres, setAcres] = useState(farmer?.details?.acres ? String(farmer.details.acres) : "");
   const add = useMutation({
     mutationFn: () => farmCycleApi.addPlan(crop, date, acres ? Number(acres) : null),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["plans"] }),
@@ -100,7 +101,7 @@ function AddPlan() {
           <Select value={crop} onChange={(e) => setCrop(e.target.value)}>
             {(catalog.data?.crops ?? []).map((c) => <option key={c.key} value={c.key}>{lang === "hi" && c.name_hi ? `${c.name_hi} (${c.name})` : c.name}</option>)}
           </Select></div>
-        <div><Label>{t("grow.sown")}</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></div>
+        <div><Label>{t("grow.sown")}</Label><Input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} required /></div>
         <div><Label>{t("grow.acres")}</Label><Input type="number" min={0.1} step={0.1} value={acres} onChange={(e) => setAcres(e.target.value)} /></div>
         {add.isError && <ErrorState message={(add.error as Error).message} />}
         <Button type="submit" className="w-full" loading={add.isPending}><Sprout /> {t("grow.add")}</Button>
@@ -110,7 +111,7 @@ function AddPlan() {
 }
 
 function WeatherPanel() {
-  const { t, n } = useI18n();
+  const { t, n, lang } = useI18n();
   const { farmer } = useSession();
   const w = useFarmWeather(Boolean(farmer?.region));
   return (
@@ -134,7 +135,7 @@ function WeatherPanel() {
             </div>
             <ul className="mt-4 space-y-2">
               {w.data.advisories!.map((a: WeatherAdvisory) => (
-                <li key={a.kind} className={cn("rounded-xl border-l-4 px-3 py-2 text-sm text-ink", ADV_TONE[a.severity])}>{a.message}</li>
+                <li key={a.kind} className={cn("rounded-xl border-l-4 px-3 py-2 text-sm text-ink", ADV_TONE[a.severity])}>{lang === "hi" && a.message_hi ? a.message_hi : a.message}</li>
               ))}
             </ul>
           </>
@@ -154,7 +155,7 @@ export function GrowView() {
           {plans.isPending ? <Skeleton className="h-64" />
             : plans.isError ? <ErrorState message={(plans.error as Error).message} />
             : plans.data.plans.length ? plans.data.plans.map((p) => <PlanCard key={p.plan_id} plan={p} />)
-            : <EmptyState title={t("grow.empty")} body={t("grow.emptyBody")} />}
+            : <EmptyState title={t("grow.empty")} body={t("grow.emptyBody")} action={<Button href="/plan" variant="outline">{t("nav.plan")}</Button>} />}
         </div>
         <div className="space-y-4"><AddPlan /><WeatherPanel /></div>
       </div>
