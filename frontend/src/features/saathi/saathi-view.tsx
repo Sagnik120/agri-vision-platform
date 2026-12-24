@@ -233,7 +233,6 @@ export function SaathiView() {
   const storedMode = useSyncExternalStore(noop, () => (window.localStorage.getItem(MODE_KEY) as Mode | null) ?? "voice", () => "voice" as Mode);
   const [modeNow, setModeNow] = useState<Mode | null>(null);
   const mode: Mode = modeNow ?? storedMode;
-  const langChosenBefore = useSyncExternalStore(noop, () => !!window.localStorage.getItem(LANG_KEY), () => false);
 
   const [started, setStarted] = useState(false);
   const [awaitingLang, setAwaitingLang] = useState(false);
@@ -350,17 +349,12 @@ export function SaathiView() {
     switchMode(m);
     setStarted(true);
     missesRef.current = 0;
-    if (langChosenBefore) {
-      const text = INTRO[lang](first, true);
-      push({ role: "assistant", content: text, local: true, reply: { quick_replies: STARTERS[lang].slice(0, 4) } });
-      void converse(text, lang);
-    } else {
-      const text = askLang(first);
-      awaitingLangRef.current = true;
-      setAwaitingLang(true);
-      push({ role: "assistant", content: text, local: true, reply: { quick_replies: ["हिंदी", "English"] } });
-      void converse(text, "en");
-    }
+    // Every conversation opens the same way: Namaste → "Hindi or English?" → then what Saathi can do.
+    const text = askLang(first);
+    awaitingLangRef.current = true;
+    setAwaitingLang(true);
+    push({ role: "assistant", content: text, local: true, reply: { quick_replies: ["हिंदी", "English"] } });
+    void converse(text, "en");
   };
 
   const chooseLang = (answer: string, spoken = false) => {
