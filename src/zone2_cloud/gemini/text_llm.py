@@ -102,12 +102,22 @@ class BudgetGuard:
 BUDGET = BudgetGuard()
 
 
+_CLIENT: dict = {}
+_CLIENT_LOCK = threading.Lock()
+
+
 def _client():
+    """One shared client per (key, timeout). A throwaway `genai.Client(...).models.generate_content(...)` is garbage-
+    collected mid-call in current google-genai versions, which closes its HTTP session ("client has been closed")."""
     from google import genai
     from google.genai import types
 
     timeout_ms = int(float(os.environ.get("GEMINI_TIMEOUT_S", "25")) * 1000)
-    return genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=types.HttpOptions(timeout=timeout_ms))
+    k = (os.environ["GEMINI_API_KEY"], timeout_ms)
+    with _CLIENT_LOCK:
+        if _CLIENT.get("k") != k:
+            _CLIENT.update(k=k, c=genai.Client(api_key=k[0], http_options=types.HttpOptions(timeout=timeout_ms)))
+        return _CLIENT["c"]
 
 
 def _call(fn):
@@ -118,7 +128,7 @@ def _call(fn):
     except CircuitOpenError:
         return None
     except Exception as e:  # noqa: BLE001 - offline fallback is the contract
-        log.warning("Gemini call failed: %s", type(e).__name__)
+        log.warning("Gemini call failed: %s: %s", type(e).__name__, str(e)[:160])
         return None
 
 
@@ -136,26 +146,48 @@ def generate_text(prompt: str, temperature: float = 0.3, max_tokens: int = 700) 
     return _call(run) or None
 
 
+_SEARCH = {"blocked_until": 0.0, "reason": None}
+SEARCH_QUOTA_COOLDOWN_S = 3600
+
+
+def search_status() -> dict:
+    left = _SEARCH["blocked_until"] - time.time()
+    return {"available": gemini_ready() and left <= 0, "blocked_for_s": max(0, round(left)), "reason": _SEARCH["reason"] if left > 0 else None}
+
+
 def grounded_search(question: str, instructions: str = "") -> dict | None:
     """Gemini answers with Google Search grounding. Returns {text, sources:[{title,url}]} or None."""
-    if not gemini_ready() or not BUDGET.take("search"):
+    if not gemini_ready() or time.time() < _SEARCH["blocked_until"] or not BUDGET.take("search"):
         return None
 
     def run():
         from google.genai import types
-        resp = _client().models.generate_content(
-            model=chat_model(), contents=f"{instructions}\n\nQuestion: {question}".strip(),
-            config=types.GenerateContentConfig(
-                tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0.2, max_output_tokens=800))
-        sources = []
         try:
-            meta = resp.candidates[0].grounding_metadata
-            for ch in (meta.grounding_chunks or []):
-                if ch.web and ch.web.uri:
-                    sources.append({"title": ch.web.title or ch.web.uri, "url": ch.web.uri})
-        except (AttributeError, IndexError, TypeError):
-            pass
-        return {"text": (resp.text or "").strip(), "sources": sources[:5]}
+            return _search_once(types, question, instructions)
+        except Exception as e:  # noqa: BLE001
+            # Free tiers can have no Search-grounding quota for a model: stop asking for an hour instead of
+            # burning requests, and don't count it as an outage (that would pause all Gemini calls).
+            if "RESOURCE_EXHAUSTED" in str(e) or " 429" in str(e):
+                _SEARCH.update(blocked_until=time.time() + SEARCH_QUOTA_COOLDOWN_S, reason="search quota exhausted (429)")
+                log.warning("Gemini search quota exhausted; web search paused for %d min", SEARCH_QUOTA_COOLDOWN_S // 60)
+                return {"text": "", "sources": []}
+            raise
 
     out = _call(run)
     return out if out and out.get("text") else None
+
+
+def _search_once(types, question: str, instructions: str) -> dict:
+    resp = _client().models.generate_content(
+        model=chat_model(), contents=f"{instructions}\n\nQuestion: {question}".strip(),
+        config=types.GenerateContentConfig(
+            tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0.2, max_output_tokens=800))
+    sources = []
+    try:
+        meta = resp.candidates[0].grounding_metadata
+        for ch in (meta.grounding_chunks or []):
+            if ch.web and ch.web.uri:
+                sources.append({"title": ch.web.title or ch.web.uri, "url": ch.web.uri})
+    except (AttributeError, IndexError, TypeError):
+        pass
+    return {"text": (resp.text or "").strip(), "sources": sources[:5]}
