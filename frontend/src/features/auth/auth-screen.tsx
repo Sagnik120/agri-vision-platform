@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/providers/language-provider";
 import { useSession } from "@/providers/session-provider";
 
+import { DemoPanel } from "./demo-panel";
 import { LoginForm } from "./login-form";
 import { SignupFlow } from "./signup-flow";
 
@@ -117,7 +118,16 @@ function RoleSwitch({ role, onChange }: { role: Role; onChange: (r: Role) => voi
   );
 }
 
-export function AuthScreen({ initialMode, initialRole = "farmer" }: { initialMode: Mode; initialRole?: Role }) {
+function Divider() {
+  const { lang } = useI18n();
+  return (
+    <div className="my-6 flex items-center gap-3 text-xs font-semibold text-ink-3 uppercase">
+      <span className="h-px flex-1 bg-line" /> {lang === "hi" ? "या" : "or"} <span className="h-px flex-1 bg-line" />
+    </div>
+  );
+}
+
+export function AuthScreen({ initialMode, initialRole = "farmer", demo = false }: { initialMode: Mode; initialRole?: Role; demo?: boolean }) {
   const { t } = useI18n();
   const { status } = useSession();
   const admin = useAdminSession();
@@ -147,7 +157,7 @@ export function AuthScreen({ initialMode, initialRole = "farmer" }: { initialMod
           <LanguageToggle />
         </div>
 
-        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
+        <div className="mx-auto flex w-full max-w-md min-w-0 flex-1 flex-col justify-center py-10">
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="mb-8">
             <RoleSwitch role={role} onChange={setRole} />
           </motion.div>
@@ -164,6 +174,8 @@ export function AuthScreen({ initialMode, initialRole = "farmer" }: { initialMod
                 <h1 className="text-4xl font-medium sm:text-[2.6rem]">{t("admin.login.title")}</h1>
                 <p className="mt-2 mb-8 text-ink-2">{t("admin.login.subtitle")}</p>
                 <AdminLoginForm />
+                <Divider />
+                <DemoPanel role="admin" />
                 <button onClick={() => setRole("farmer")} className="mt-6 text-sm font-bold text-leaf hover:underline">
                   {t("admin.login.farmer")}
                 </button>
@@ -181,7 +193,7 @@ export function AuthScreen({ initialMode, initialRole = "farmer" }: { initialMod
                   <p className="mt-2 text-ink-2">{t("auth.subtitle")}</p>
                 </div>
 
-                <div role="tablist" className="relative mt-8 mb-8 grid grid-cols-2 rounded-xl bg-paper-2 p-1">
+                <div role="tablist" className="relative mt-6 mb-8 grid grid-cols-2 rounded-xl bg-paper-2 p-1">
                   {(["login", "signup"] as Mode[]).map((m) => (
                     <button
                       key={m}
@@ -209,6 +221,8 @@ export function AuthScreen({ initialMode, initialRole = "farmer" }: { initialMod
                     {mode === "login" ? <LoginForm /> : <SignupFlow onSwitchToLogin={() => setMode("login")} />}
                   </motion.div>
                 </AnimatePresence>
+                <Divider />
+                <DemoPanel highlight={demo} />
               </motion.div>
             )}
           </AnimatePresence>
