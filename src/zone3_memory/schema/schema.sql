@@ -115,3 +115,43 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     created_at  TEXT DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_chat_session ON chat_messages(farm_id, session_id, message_id);
+
+-- Farm details the farmer chooses to share; personalise Plan / Schemes / Sell / weather (all optional).
+CREATE TABLE IF NOT EXISTS farm_profile (
+    farm_id        TEXT PRIMARY KEY REFERENCES farm(farm_id),
+    district       TEXT,                -- village / district, for weather and mandi distance
+    acres          REAL,
+    irrigation     TEXT CHECK (irrigation IN ('rainfed','limited','assured')),
+    crops_json     TEXT,                -- crops the farmer usually grows, catalog keys
+    animals_json   TEXT,                -- {"cattle": 2, "goat": 3}
+    owns_land      INTEGER,             -- 1 / 0 / NULL (not answered)
+    category       TEXT,                -- general / obc / sc / st (schemes)
+    is_woman       INTEGER,
+    language       TEXT CHECK (language IN ('en','hi')),
+    updated_at     TEXT DEFAULT (datetime('now'))
+);
+
+-- Kisan Saathi dialogue state per conversation: pending question, last answer (for "repeat"), expected photo.
+CREATE TABLE IF NOT EXISTS chat_state (
+    farm_id     TEXT NOT NULL REFERENCES farm(farm_id),
+    session_id  TEXT NOT NULL,
+    state_json  TEXT NOT NULL,
+    updated_at  TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (farm_id, session_id)
+);
+
+-- Safety events for the admin portal (self-harm cues, harmful requests, injections, notifiable disease).
+CREATE TABLE IF NOT EXISTS safety_events (
+    event_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    farm_id     TEXT,
+    session_id  TEXT,
+    source      TEXT NOT NULL,          -- saathi / diagnosis
+    category    TEXT NOT NULL,
+    severity    TEXT NOT NULL CHECK (severity IN ('low','medium','high')),
+    excerpt     TEXT,                   -- PII-redacted, truncated
+    action      TEXT,                   -- what the system did
+    region      TEXT,
+    reviewed    INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_safety_created ON safety_events(created_at);
