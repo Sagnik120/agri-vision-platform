@@ -196,3 +196,64 @@ def test_endpoints_require_auth(client):
 def test_catalog_lists_states_crops_species(client):
     c = client.get("/api/v1/catalog").json()
     assert "Punjab" in c["states"] and any(x["key"] == "wheat" for x in c["crops"]) and "goat" in c["species"]
+
+
+# --- free-text search (Plan / Schemes / Sell) --------------------------------------------------------
+
+def test_search_understands_hinglish_and_units():
+    from src.farm_cycle import search
+    f = search.understand("kam paani wali fasal 4 bigha rabi Punjab", "plan")["filters"]
+    assert f == {"season": "rabi", "irrigation": "rainfed", "acres": 2.5, "state": "Punjab"}
+    assert search.understand("most profit crop", "plan")["filters"]["goal"] == "profit"
+    assert search.market_query("pyaz ka bhav Maharashtra 2 ton")["crop"] == "onion"
+    assert search.market_query("pyaz ka bhav Maharashtra 2 ton")["quantity_qtl"] == 20
+
+
+def test_plan_search_endpoint_returns_trace_and_live_price_check(client, monkeypatch):
+    monkeypatch.setattr(weather, "forecast", lambda place: {"available": False, "days": [], "data_source": "unavailable"})
+    r = client.post("/api/v1/plan/search", json={"q": "quick crop, short duration", "irrigation": "limited", "acres": 2},
+                    headers=auth()).json()
+    assert r["filters"]["goal"] == "short" and r["query"]
+    durations = [c["duration_days"] for c in r["recommendations"]]
+    assert durations == sorted(durations)
+    steps = [s["step"] for s in r["trace"]]
+    assert steps[0] == "understand" and "score" in steps and "mandi" in steps and r["total_ms"] >= 0
+    assert any("live_price" in c for c in r["recommendations"])  # snapshot prices in tests (network off)
+    asked = client.post("/api/v1/plan/search", json={"q": "should I grow onion", "irrigation": "assured", "acres": 1,
+                                                    "season": "rabi"}, headers=auth()).json()
+    assert asked["recommendations"][0]["key"] == "onion"
+
+
+def test_scheme_search_ranks_by_relevance_then_eligibility(client):
+    r = client.post("/api/v1/schemes/search", json={"q": "loan for seeds", "owns_land": True}, headers=auth()).json()
+    assert r["mode"] == "search" and r["results"][0]["id"] == "kcc" and "credit" in r["results"][0]["matched"]
+    hi = client.post("/api/v1/schemes/search", json={"q": "गाय का टीका"}, headers=auth()).json()
+    assert hi["results"][0]["id"] == "nadcp"
+    sug = client.post("/api/v1/schemes/search", json={"q": "", "owns_land": True, "income_tax_payer": False,
+                                                      "govt_employee": False}, headers=auth()).json()
+    assert sug["mode"] == "suggested" and any(x["id"] == "pm_kisan" and x["status"] == "eligible" for x in sug["results"])
+    none = client.post("/api/v1/schemes/search", json={"q": "helicopter"}, headers=auth()).json()
+    assert none["results"] and none["web"] is None and none["trace"][-1]["step"] == "web"  # Gemini off -> honest fallback
+
+
+def test_market_search_endpoint(client):
+    r = client.get("/api/v1/market/search?q=wheat price in Uttar Pradesh 25 quintal", headers=auth()).json()
+    assert r["crop"] == "wheat" and r["state"] == "Uttar Pradesh" and r["quantity_qtl"] == 25
+    assert [s["step"] for s in r["trace"]][:2] == ["understand", "fetch"] and r["data"]["source"] == "snapshot"
+    assert client.get("/api/v1/market/search?q=gold price", headers=auth()).status_code == 422
+
+
+def test_public_sample_key_pages_and_dedupes(monkeypatch):
+    calls = []
+
+    def fake_get(url, params, ttl_s, timeout_s=8.0, cache_key_extra=""):
+        calls.append(params)
+        off = params["offset"]
+        rec = [{"state": "UP", "district": "D", "market": f"M{(off + i) % 15}", "modal_price": "2000", "arrival_date": "24/12/2026"}
+               for i in range(10)]
+        return {"records": rec, "total": 15}, {"source": "live", "age_s": 0}
+    monkeypatch.setenv("DATA_GOV_IN_PUBLIC_SAMPLE", "true")
+    monkeypatch.setattr(market, "get_json", fake_get)
+    rows, meta = market.fetch_prices("wheat", None)
+    assert len(calls) == market.SAMPLE_PAGES and all(c["limit"] == 10 for c in calls)
+    assert meta["key_type"] == "public_sample" and meta["source"] == "live" and len(rows) == 15

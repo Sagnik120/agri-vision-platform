@@ -20,3 +20,10 @@ def _isolated_postgres_schema(monkeypatch):
         engine.init_schema()
     yield
     engine.close_pools()
+
+
+@pytest.fixture(autouse=True)
+def _no_public_mandi_api(monkeypatch):
+    """Tests never call data.gov.in: no own key, and the public sample key is switched off."""
+    monkeypatch.delenv("DATA_GOV_IN_API_KEY", raising=False)
+    monkeypatch.setenv("DATA_GOV_IN_PUBLIC_SAMPLE", "false")
