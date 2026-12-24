@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { LogOut, MessagesSquare } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -40,7 +40,7 @@ function Sidebar() {
         <Logo />
       </Link>
       <nav className="mt-8 flex flex-col gap-1 overflow-y-auto">
-        {APP_NAV.filter((item) => item.href !== "/farm").map((item) => {
+        {APP_NAV.filter((item) => !item.mobileOnly).map((item) => {
           const active = isActive(pathname, item.href);
           return (
             <div key={item.href}>
@@ -122,6 +122,20 @@ function MobileTabBar() {
   );
 }
 
+/** Kisan Saathi one tap away from every screen (hidden on the chat itself). */
+function AskSaathiFab() {
+  const pathname = usePathname();
+  const { lang } = useI18n();
+  if (pathname.startsWith("/saathi")) return null;
+  return (
+    <Link href="/saathi" aria-label={lang === "hi" ? "किसान साथी से पूछें" : "Ask Kisan Saathi"}
+          className="fixed right-4 bottom-24 z-40 inline-flex h-13 items-center gap-2 rounded-full bg-leaf py-3 pr-5 pl-4 font-bold text-paper shadow-[0_12px_28px_-10px_var(--leaf)] ring-4 ring-paper transition-transform hover:scale-105 lg:right-8 lg:bottom-8">
+      <MessagesSquare className="size-5" />
+      <span className="text-sm">{lang === "hi" ? "साथी से पूछें" : "Ask Saathi"}</span>
+    </Link>
+  );
+}
+
 function AppLoading() {
   return (
     <div className="flex min-h-dvh items-center justify-center">
@@ -155,12 +169,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/dashboard" className="lg:hidden">
             <Logo compact />
           </Link>
-          <ServerStatus />
+          <ServerStatus quiet />
           <LanguageToggle className="ml-auto" />
         </header>
         <main id="main" className="flex-1 px-4 pt-6 pb-28 sm:px-8 lg:pb-12">{children}</main>
       </div>
       <MobileTabBar />
+      <AskSaathiFab />
     </div>
   );
 }
