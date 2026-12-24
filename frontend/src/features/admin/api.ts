@@ -142,6 +142,7 @@ export const adminApi = {
   safety: (days: number) => get<SafetyReport>(`/safety?days=${days}`),
   reviewSafety: (id: number) => adminFetch(`/safety/${id}/review`, { method: "POST" }).then((r) => r.json()),
   assistant: (days: number) => get<AssistantAnalytics>(`/assistant?days=${days}`),
+  farmActivity: (probe: boolean) => get<FarmActivity>(`/farm-activity?probe=${probe}`),
   overview: (days: number) => get<Overview>(`/overview?days=${days}`),
   farmers: () => get<AdminFarmer[]>("/farmers"),
   farmer: (id: string) => get<AdminFarmer & { checks: AdminCheck[] }>(`/farmers/${encodeURIComponent(id)}`),
@@ -198,3 +199,13 @@ export interface AssistantAnalytics { days: number; replies: number; conversatio
   web_rate: number | null; photo_checks: number; safety_blocks: number; per_day: Record<string, number>;
   gemini: { ready: boolean; model: string; budget: { used_today: number; rpd: number; search_today: number; search_rpd: number; rpm?: number } };
   adoption: { farmers: number; profiles_with_place: number; active_plans: Record<string, number>; animals: Record<string, number> } }
+
+export interface CountRow { label: string; count: number }
+export interface DataSource { name: string; provider: string; config: string; status: "ok" | "degraded" | "down" | "off" | "unknown"; detail: string | null; ms?: number | null }
+export interface FarmActivity {
+  farmers: number; profiles: number; profiles_complete: number; avg_acres: number | null; irrigation: CountRow[]; crops_grown: CountRow[];
+  plans: { total: number; active: number; harvested: number; tasks_done: number; acres: number }; crops_tracked: CountRow[];
+  animals: { total: number; care_events: number; by_species: CountRow[] }; data_sources: DataSource[];
+}
+export const useFarmActivity = (probe: boolean) =>
+  useQuery({ queryKey: ["admin", "farm-activity", probe], queryFn: () => adminApi.farmActivity(probe), refetchInterval: probe ? false : 60_000 });

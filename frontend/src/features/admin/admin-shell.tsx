@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BellRing, Bot, ClipboardList, Gauge, LayoutDashboard, LogOut, ShieldAlert, ShieldCheck, Smartphone, Users, type LucideIcon } from "lucide-react";
+import { Activity, BellRing, Bot, ClipboardList, Gauge, LayoutDashboard, LogOut, ShieldAlert, ShieldCheck, Smartphone, Users, type LucideIcon, Sprout } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -35,6 +35,7 @@ const ADMIN_NAV: { href: string; label: MessageKey; icon: LucideIcon; exact?: bo
   { href: "/admin/checks", label: "admin.nav.checks", icon: ClipboardList },
   { href: "/admin/farmers", label: "admin.nav.farmers", icon: Users },
   { href: "/admin/alerts", label: "admin.nav.alerts", icon: BellRing, mobile: false },
+  { href: "/admin/farm", label: "admin.nav.farm", icon: Sprout, mobile: false },
   { href: "/admin/safety", label: "admin.nav.safety", icon: ShieldAlert },
   { href: "/admin/assistant", label: "admin.nav.assistant", icon: Bot, mobile: false },
   { href: "/admin/ai", label: "admin.nav.ai", icon: Gauge },
