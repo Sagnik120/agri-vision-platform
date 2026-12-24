@@ -52,6 +52,7 @@ def status(plan: dict, done: set[str], today: date | None = None) -> dict:
         "day": day, "duration_days": c["duration_days"],
         "progress": max(0.0, min(1.0, day / c["duration_days"])),
         "stage": current[-1]["title"] if current else "Before sowing",
+        "stage_hi": current[-1].get("title_hi") if current else "बुवाई से पहले",
         "harvest_date": (sown + timedelta(days=c["duration_days"])).isoformat(),
         "tasks": tasks,
         "due_now": [t for t in tasks if t["state"] in ("due", "overdue")],

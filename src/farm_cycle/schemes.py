@@ -37,8 +37,8 @@ def match(profile: dict) -> dict:
     eligible, maybe, not_eligible = [], [], []
     for s in catalog.schemes():
         results = [_check(r, profile) for r in s["rules"]]
-        item = {k: s[k] for k in ("id", "name", "name_hi", "category", "benefit", "eligibility_text",
-                                  "documents", "how_to_apply", "url")}
+        item = {k: s.get(k) for k in ("id", "name", "name_hi", "category", "benefit", "benefit_hi", "eligibility_text",
+                                      "documents", "how_to_apply", "url")}
         if all(r is True for r in results):
             eligible.append(item)
         elif any(r is False for r in results):
