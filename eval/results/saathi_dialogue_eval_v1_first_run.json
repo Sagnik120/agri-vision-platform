@@ -1,0 +1,111 @@
+{
+  "n_dialogues": 12,
+  "n_turns": 28,
+  "pass_rate": 0.9643,
+  "baseline_pass_rate": 0.6071,
+  "dialogues_fully_passed": 0.9167,
+  "baseline_dialogues_fully_passed": 0.25,
+  "failures": [
+    {
+      "dialogue": "crop carried from earlier turn",
+      "user": "my onion has purple blotch",
+      "why": [
+        "intent general not in ['disease']"
+      ],
+      "got": "Grown widely in: Maharashtra, Madhya Pradesh, Karnataka, Gujarat, Rajasthan, Bihar, Andhra Pradesh. [C-onion]\n• Day 0: Transplant.\n• Day 30:"
+    }
+  ],
+  "baseline_failures": [
+    {
+      "dialogue": "price without crop, then crop name",
+      "user": "gehun",
+      "why": [
+        "intent general not in ['market']",
+        "answer lacks any of ['wheat prices']"
+      ],
+      "got": "Fungal disease causing orange/brown pustules on wheat leaves. [KB-wheat_rust]\n• Apply systemic fungicides (e.g. tebuconazole) at first sign."
+    },
+    {
+      "dialogue": "follow-up to another state",
+      "user": "and in Punjab?",
+      "why": [
+        "intent off_topic not in ['market']",
+        "answer lacks any of ['punjab']"
+      ],
+      "got": "I'm Kisan Saathi — I can help with crops, animals, weather, mandi prices, government schemes and farm planning. Ask me anything about your f"
+    },
+    {
+      "dialogue": "didn't understand the options",
+      "user": "I didn't understand the options",
+      "why": [
+        "answer lacks any of ['in short', 'tap one']"
+      ],
+      "got": "I'm Kisan Saathi — I can help with crops, animals, weather, mandi prices, government schemes and farm planning. Ask me anything about your f"
+    },
+    {
+      "dialogue": "didn't understand the options",
+      "user": "aloo",
+      "why": [
+        "intent general not in ['market']",
+        "answer lacks any of ['potato']"
+      ],
+      "got": "I don't have reliable information on that yet. Please ask your nearest Krishi Vigyan Kendra (KVK) or call the Kisan Call Centre at 1800-180-"
+    },
+    {
+      "dialogue": "plan then confirm tracking",
+      "user": "yes",
+      "why": [
+        "action None != plan_created"
+      ],
+      "got": "I'm Kisan Saathi — I can help with crops, animals, weather, mandi prices, government schemes and farm planning. Ask me anything about your f"
+    },
+    {
+      "dialogue": "plan then confirm tracking",
+      "user": "thank you",
+      "why": [
+        "answer lacks any of ['welcome']"
+      ],
+      "got": "I'm Kisan Saathi — I can help with crops, animals, weather, mandi prices, government schemes and farm planning. Ask me anything about your f"
+    },
+    {
+      "dialogue": "plan then decline",
+      "user": "nahi",
+      "why": [
+        "answer lacks any of ['no problem']"
+      ],
+      "got": "I'm Kisan Saathi — I can help with crops, animals, weather, mandi prices, government schemes and farm planning. Ask me anything about your f"
+    },
+    {
+      "dialogue": "language switch mid-conversation",
+      "user": "hindi mein baat karo",
+      "why": [
+        "answer lacks any of ['हिंदी']"
+      ],
+      "got": "I'm Kisan Saathi — I can help with crops, animals, weather, mandi prices, government schemes and farm planning. Ask me anything about your f"
+    },
+    {
+      "dialogue": "animal check expects an animal photo",
+      "user": "I want to check my buffalo",
+      "why": [
+        "expect_photo None != livestock"
+      ],
+      "got": "I don't have reliable information on that yet. Please ask your nearest Krishi Vigyan Kendra (KVK) or call the Kisan Call Centre at 1800-180-"
+    },
+    {
+      "dialogue": "leaf check expects a crop photo",
+      "user": "meri tamatar ki patti check karni hai",
+      "why": [
+        "expect_photo None != crop"
+      ],
+      "got": "Fungal disease (Passalora fulva) common in humid greenhouses and dense plantings. [KB-tomato_leaf_mold]\n• Pale yellow spots on upper leaf su"
+    },
+    {
+      "dialogue": "crop carried from earlier turn",
+      "user": "my onion has purple blotch",
+      "why": [
+        "intent general not in ['disease']"
+      ],
+      "got": "Grown widely in: Maharashtra, Madhya Pradesh, Karnataka, Gujarat, Rajasthan, Bihar, Andhra Pradesh. [C-onion]\n• Day 0: Transplant.\n• Day 30:"
+    }
+  ]
+}
