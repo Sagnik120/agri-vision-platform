@@ -35,4 +35,15 @@ export const saathiApi = {
   sessions: () => request<{ sessions: SaathiSession[] }>("/saathi/sessions"),
   session: (id: string) => request<{ session_id: string; messages: SaathiMessage[] }>(`/saathi/sessions/${id}`),
   status: () => request<SaathiStatus>("/saathi/status"),
+  photo: (file: File, session_id: string, lang: "en" | "hi", expected?: "crop" | "livestock" | null, note = "") => {
+    const fd = new FormData();
+    fd.set("image", file);
+    fd.set("session_id", session_id);
+    fd.set("lang", lang);
+    fd.set("expected", expected ?? "");
+    fd.set("note", note);
+    return request<SaathiReply>("/saathi/photo", { method: "POST", body: fd });
+  },
+  photoConfirm: (session_id: string, choice: "use_detected" | "cancel", lang: "en" | "hi") =>
+    request<SaathiReply>("/saathi/photo/confirm", { method: "POST", json: { session_id, choice, lang } }),
 };

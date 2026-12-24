@@ -40,7 +40,8 @@ async function toApiError(res: Response): Promise<ApiError> {
   let message = `Request failed (${res.status})`;
   try {
     const body = await res.json();
-    if (typeof body?.detail === "string") message = body.detail;
+    if (typeof body?.error?.message === "string") message = body.error.message;
+    else if (typeof body?.detail === "string") message = body.detail;
     // FastAPI validation errors: [{ msg: "Value error, Enter a valid..." }]
     else if (Array.isArray(body?.detail) && body.detail[0]?.msg) {
       message = String(body.detail[0].msg).replace(/^Value error, /, "");

@@ -4,13 +4,16 @@ import type {
   Diagnosis,
   DiagnosisEvent,
   DiagnosisInput,
+  DemoPersona,
   Farmer,
+  FarmerPatch,
   Health,
   HistoryItem,
   Meta,
   OtpRequestResult,
   Session,
   Stats,
+  Today,
   Translation,
 } from "../types";
 import { apiUrl, currentToken, rawRequest, request } from "./client";
@@ -29,11 +32,14 @@ export const authApi = {
     request<Session>("/auth/signup", { method: "POST", json: { verification_token, name, pin } }),
   login: (phone: string, pin: string) =>
     request<Session>("/auth/login", { method: "POST", json: { phone, pin } }),
+  demoPersonas: () => request<{ enabled: boolean; personas: DemoPersona[]; pin?: string }>("/auth/demo"),
+  demoLogin: (persona: string) => request<Session>("/auth/demo", { method: "POST", json: { persona } }),
 };
 
 export const farmApi = {
   me: () => request<Farmer>("/me"),
-  update: (patch: { region?: string }) => request<Farmer>("/me", { method: "PATCH", json: patch }),
+  update: (patch: FarmerPatch) => request<Farmer>("/me", { method: "PATCH", json: patch }),
+  today: () => request<Today>("/today"),
   stats: () => request<Stats>("/stats"),
 };
 
