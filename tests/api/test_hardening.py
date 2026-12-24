@@ -196,7 +196,8 @@ def test_validation_error_uses_same_envelope(client):
 def test_production_refuses_default_secrets(monkeypatch):
     monkeypatch.setenv("AGRIVISION_ENV", "production")
     problems = config.unsafe_production_settings(config.Settings())
-    assert len(problems) == 3
+    assert len(problems) == 4 and any("DEMO_LOGIN" in p for p in problems)
+    monkeypatch.setenv("AGRIVISION_DEMO_LOGIN", "false")
     monkeypatch.setenv("AGRIVISION_API_SECRET", "x" * 40)
     monkeypatch.setenv("ADMIN_PASSWORD", "a-long-admin-pass")
     monkeypatch.setenv("AGRIVISION_DEMO_OTP", "false")
