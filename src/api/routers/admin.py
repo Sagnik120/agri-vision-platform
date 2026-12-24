@@ -132,6 +132,18 @@ def _check_row(r: dict) -> dict:
 # Analytics
 # ---------------------------------------------------------------------------
 
+@router.post("/demo-login")
+def demo_login() -> dict:
+    """One-tap admin login for demos (AGRIVISION_DEMO_LOGIN); never available in production."""
+    from src.api import demo
+    if not demo.enabled():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Demo accounts are turned off.")
+    for pid in demo.PERSONAS:  # make sure the portal has data to show
+        demo.ensure(pid)
+    return {"token": issue_token({"typ": "admin", "sub": settings.admin_username}, ttl=settings.admin_token_ttl_seconds),
+            "username": settings.admin_username, "demo": True}
+
+
 @router.get("/overview")
 def overview(days: int = Query(30, ge=1, le=365), _: str = Depends(current_admin)) -> dict:
     checks = _all_checks()
@@ -430,3 +442,90 @@ def create_alert(body: AlertIn, _: str = Depends(current_admin)) -> dict:
 def delete_alert(alert_id: int, _: str = Depends(current_admin)) -> None:
     if not region_alerts.delete_admin_alert(alert_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Alert not found.")
+
+
+# ---------------------------------------------------------------------------
+# AI quality, safety and assistant analytics (v3)
+# ---------------------------------------------------------------------------
+
+@router.get("/ai-metrics")
+def ai_metrics(_: str = Depends(current_admin)) -> dict:
+    """Offline evaluation + benchmark results (eval/results, bench/results), curated by eval/summarize_metrics.py."""
+    from src.api import metrics_summary
+    return metrics_summary.build()
+
+
+def _since(days: int) -> str:
+    return (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+
+
+@router.get("/safety")
+def safety_events(days: int = Query(30, ge=1, le=365), _: str = Depends(current_admin)) -> dict:
+    since = _since(days)
+    with _connect() as conn:
+        rows = conn.execute("SELECT event_id, farm_id, session_id, source, category, severity, excerpt, action, region, reviewed, "
+                            "created_at FROM safety_events WHERE created_at >= ? ORDER BY event_id DESC LIMIT 200", (since,)).fetchall()
+    cols = ("event_id", "farm_id", "session_id", "source", "category", "severity", "excerpt", "action", "region", "reviewed", "created_at")
+    events = [dict(zip(cols, tuple(r))) for r in rows]
+    for e in events:
+        e["reviewed"] = bool(e["reviewed"])
+        e["farm_id"] = (e["farm_id"] or "")[:8] or None  # enough to cross-reference, not a full identifier
+    week = _since(7)
+    open_high = [e for e in events if e["severity"] == "high" and not e["reviewed"] and e["created_at"] >= week]
+    by_cat = Counter(e["category"] for e in events)
+    by_region = Counter(e["region"] for e in events if e["category"] == "notifiable_disease" and e["region"])
+    return {"days": days, "total": len(events), "open_high": len(open_high), "by_category": dict(by_cat),
+            "by_severity": dict(Counter(e["severity"] for e in events)), "notifiable_by_region": dict(by_region),
+            "events": events}
+
+
+@router.post("/safety/{event_id}/review")
+def review_safety_event(event_id: int, _: str = Depends(current_admin)) -> dict:
+    with _connect() as conn:
+        cur = conn.execute("UPDATE safety_events SET reviewed = 1 WHERE event_id = ?", (event_id,))
+        if getattr(cur, "rowcount", 1) == 0:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found.")
+    return {"ok": True}
+
+
+@router.get("/assistant")
+def assistant_analytics(days: int = Query(30, ge=1, le=365), _: str = Depends(current_admin)) -> dict:
+    """Kisan Saathi usage + quality signals from chat metadata, and farm-cycle feature adoption."""
+    import json as _json
+
+    from src.zone2_cloud.gemini import text_llm
+    since = _since(days)
+    with _connect() as conn:
+        rows = conn.execute("SELECT session_id, farm_id, meta_json, created_at FROM chat_messages WHERE role = 'assistant' "
+                            "AND created_at >= ?", (since,)).fetchall()
+        plans = conn.execute("SELECT crop, COUNT(*) FROM crop_plans WHERE status = 'active' GROUP BY crop").fetchall()
+        animals = conn.execute("SELECT species, COUNT(*) FROM livestock GROUP BY species").fetchall()
+        profiles = conn.execute("SELECT COUNT(*) FROM farm_profile WHERE district IS NOT NULL").fetchone()[0]
+        farms = conn.execute("SELECT COUNT(*) FROM farm WHERE phone IS NOT NULL").fetchone()[0]
+    metas = []
+    for r in rows:
+        try:
+            metas.append(_json.loads(r[2]) if r[2] else {})
+        except ValueError:
+            metas.append({})
+    n = len(metas)
+    intents = Counter(m.get("intent", "?") for m in metas)
+    answered = Counter(m.get("answered_by", "?") for m in metas)
+    understood = Counter(m.get("understood_by", "rules") for m in metas)
+    knowledge = [m for m in metas if m.get("intent") in ("disease", "general")]
+    abstained = sum(1 for m in knowledge if m.get("answered_by") == "abstain")
+    web = sum(1 for m in knowledge if "google-search" in str(m.get("answered_by")))
+    per_day = Counter(str(r[3])[:10] for r in rows)
+    return {
+        "days": days, "replies": n, "conversations": len({r[0] for r in rows}), "farmers": len({r[1] for r in rows}),
+        "intents": dict(intents.most_common()), "answered_by": dict(answered.most_common()),
+        "understood_by": dict(understood.most_common()),
+        "knowledge_questions": len(knowledge), "abstain_rate": round(abstained / len(knowledge), 3) if knowledge else None,
+        "web_rate": round(web / len(knowledge), 3) if knowledge else None,
+        "photo_checks": sum(1 for m in metas if m.get("intent") == "photo"),
+        "safety_blocks": sum(1 for m in metas if m.get("safety")),
+        "per_day": dict(sorted(per_day.items())),
+        "gemini": {"ready": text_llm.gemini_ready(), "model": text_llm.chat_model(), "budget": text_llm.BUDGET.status()},
+        "adoption": {"farmers": farms, "profiles_with_place": profiles, "active_plans": {c: k for c, k in plans},
+                     "animals": {sp: k for sp, k in animals}},
+    }
