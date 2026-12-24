@@ -106,7 +106,8 @@ async function adminFetch(path: string, init: RequestInit = {}): Promise<Respons
     let message = `Request failed (${res.status})`;
     try {
       const body = await res.json();
-      if (typeof body?.detail === "string") message = body.detail;
+      if (typeof body?.error?.message === "string") message = body.error.message;
+      else if (typeof body?.detail === "string") message = body.detail;
     } catch {
       /* non-JSON */
     }
@@ -130,6 +131,17 @@ export const adminApi = {
     storage.set(ADMIN_TOKEN_KEY, s.token);
     return s;
   },
+  async demoLogin() {
+    const res = await adminFetch("/demo-login", { method: "POST" });
+    const s = (await res.json()) as { token: string; username: string };
+    storage.set(ADMIN_USER_KEY, s.username);
+    storage.set(ADMIN_TOKEN_KEY, s.token);
+    return s;
+  },
+  aiMetrics: () => get<AiMetrics>("/ai-metrics"),
+  safety: (days: number) => get<SafetyReport>(`/safety?days=${days}`),
+  reviewSafety: (id: number) => adminFetch(`/safety/${id}/review`, { method: "POST" }).then((r) => r.json()),
+  assistant: (days: number) => get<AssistantAnalytics>(`/assistant?days=${days}`),
   overview: (days: number) => get<Overview>(`/overview?days=${days}`),
   farmers: () => get<AdminFarmer[]>("/farmers"),
   farmer: (id: string) => get<AdminFarmer & { checks: AdminCheck[] }>(`/farmers/${encodeURIComponent(id)}`),
@@ -167,4 +179,22 @@ export const useAdminChecks = () => useQuery({ queryKey: ["admin", "checks"], qu
 export const useAdminCheck = (id: number) =>
   useQuery({ queryKey: ["admin", "check", id], queryFn: () => adminApi.check(id), enabled: Number.isFinite(id) });
 export const useSystem = () => useQuery({ queryKey: ["admin", "system"], queryFn: adminApi.system, refetchInterval: 30_000 });
+export const useAiMetrics = () => useQuery({ queryKey: ["admin", "ai-metrics"], queryFn: adminApi.aiMetrics, staleTime: 300_000 });
+export const useSafety = (days = 30) =>
+  useQuery({ queryKey: ["admin", "safety", days], queryFn: () => adminApi.safety(days), refetchInterval: 30_000 });
+export const useAssistantAnalytics = (days = 30) =>
+  useQuery({ queryKey: ["admin", "assistant", days], queryFn: () => adminApi.assistant(days), refetchInterval: 60_000 });
 export const useAdminAlerts = () => useQuery({ queryKey: ["admin", "alerts"], queryFn: adminApi.alerts });
+
+export interface AiMetric { group: string; label: string; value: number; unit: string; baseline: number | null; better: "higher" | "lower";
+  source: string; command: string; note: string }
+export interface AiMetrics { generated_at: string; groups: string[]; metrics: AiMetric[] }
+export interface SafetyEvent { event_id: number; farm_id: string | null; session_id: string | null; source: string; category: string;
+  severity: "low" | "medium" | "high"; excerpt: string | null; action: string | null; region: string | null; reviewed: boolean; created_at: string }
+export interface SafetyReport { days: number; total: number; open_high: number; by_category: Record<string, number>;
+  by_severity: Record<string, number>; notifiable_by_region: Record<string, number>; events: SafetyEvent[] }
+export interface AssistantAnalytics { days: number; replies: number; conversations: number; farmers: number; intents: Record<string, number>;
+  answered_by: Record<string, number>; understood_by: Record<string, number>; knowledge_questions: number; abstain_rate: number | null;
+  web_rate: number | null; photo_checks: number; safety_blocks: number; per_day: Record<string, number>;
+  gemini: { ready: boolean; model: string; budget: { used_today: number; rpd: number; search_today: number; search_rpd: number; rpm?: number } };
+  adoption: { farmers: number; profiles_with_place: number; active_plans: Record<string, number>; animals: Record<string, number> } }

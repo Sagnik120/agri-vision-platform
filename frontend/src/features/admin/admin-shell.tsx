@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BellRing, ClipboardList, LayoutDashboard, LogOut, ShieldCheck, Smartphone, Users, type LucideIcon } from "lucide-react";
+import { Activity, BellRing, Bot, ClipboardList, Gauge, LayoutDashboard, LogOut, ShieldAlert, ShieldCheck, Smartphone, Users, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -13,14 +13,32 @@ import type { MessageKey } from "@/core/i18n";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/providers/language-provider";
 
-import { adminSignOut, useAdminSession } from "./api";
+import { adminSignOut, useAdminSession, useSafety } from "./api";
 
-const ADMIN_NAV: { href: string; label: MessageKey; icon: LucideIcon; exact?: boolean }[] = [
+/** Loud, persistent banner while any high-severity safety event from the last week is unreviewed. */
+function SafetyBanner() {
+  const { t } = useI18n();
+  const pathname = usePathname();
+  const q = useSafety(7);
+  const open = q.data?.open_high ?? 0;
+  if (!open || pathname.startsWith("/admin/safety")) return null;
+  return (
+    <Link href="/admin/safety" role="alert" className="mb-5 flex items-center gap-3 rounded-2xl border border-brick bg-brick-50 px-4 py-3 text-sm font-semibold text-brick">
+      <ShieldAlert className="size-5 shrink-0" /> <span className="flex-1">{open} {t("admin.safetyBanner")}</span>
+      <span className="underline">{t("admin.review")}</span>
+    </Link>
+  );
+}
+
+const ADMIN_NAV: { href: string; label: MessageKey; icon: LucideIcon; exact?: boolean; mobile?: boolean }[] = [
   { href: "/admin", label: "admin.nav.overview", icon: LayoutDashboard, exact: true },
   { href: "/admin/checks", label: "admin.nav.checks", icon: ClipboardList },
   { href: "/admin/farmers", label: "admin.nav.farmers", icon: Users },
-  { href: "/admin/alerts", label: "admin.nav.alerts", icon: BellRing },
-  { href: "/admin/system", label: "admin.nav.system", icon: Activity },
+  { href: "/admin/alerts", label: "admin.nav.alerts", icon: BellRing, mobile: false },
+  { href: "/admin/safety", label: "admin.nav.safety", icon: ShieldAlert },
+  { href: "/admin/assistant", label: "admin.nav.assistant", icon: Bot, mobile: false },
+  { href: "/admin/ai", label: "admin.nav.ai", icon: Gauge },
+  { href: "/admin/system", label: "admin.nav.system", icon: Activity, mobile: false },
 ];
 
 const isActive = (pathname: string, href: string, exact?: boolean) =>
@@ -121,11 +139,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </header>
-        <main id="main" className="flex-1 px-4 pt-6 pb-28 sm:px-8 lg:pb-12">{children}</main>
+        <main id="main" className="flex-1 px-4 pt-6 pb-28 sm:px-8 lg:pb-12"><SafetyBanner />{children}</main>
       </div>
 
       <nav className="fixed inset-x-3 bottom-3 z-40 flex h-16 items-center justify-around rounded-2xl border border-line bg-surface/90 px-2 shadow-[var(--shadow-lift)] backdrop-blur-xl lg:hidden">
-        {ADMIN_NAV.map((item) => {
+        {ADMIN_NAV.filter((item) => item.mobile !== false).map((item) => {
           const active = isActive(pathname, item.href, item.exact);
           return (
             <Link key={item.href} href={item.href} className="relative flex w-16 flex-col items-center gap-1 py-1">
