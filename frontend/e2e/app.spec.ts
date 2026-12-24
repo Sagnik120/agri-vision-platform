@@ -120,8 +120,36 @@ test.describe("farmer app", () => {
     await page.goto("/plan?tab=schemes");
     await page.waitForURL("**/schemes");
     await expect(page.getByRole("heading", { name: /You can get|eligible/i }).first()).toBeVisible({ timeout: 20_000 });
+    // Age can be typed digit by digit (it used to jump to 10 on the first key).
+    const age = page.getByLabel(/Your age/);
+    await age.pressSequentially("45");
+    await expect(age).toHaveValue("45");
+    await age.fill("");
+    await age.pressSequentially("5");
+    await expect(age).toHaveValue("5");
+    // Free-text scheme search: ranked by relevance, with the real trace.
+    await page.getByRole("textbox", { name: "Search schemes" }).fill("loan for seeds");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByText(/Results for/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Kisan Credit Card (KCC)").first()).toBeVisible();
+    await expect(page.getByText(/Checked \d+ eligibility rules/)).toBeVisible();
+
+    // Free-text crop search ("low water crop for 2 acres") -> understood filters + live mandi check step.
+    await page.goto("/plan");
+    await page.getByRole("button", { name: "low water crop for 2 acres" }).click();
+    await expect(page.getByText(/Results for/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/water: rainfed · 2 acres/)).toBeVisible();
+    await expect(page.getByText(/Checked today's mandi prices/)).toBeVisible();
+
+    // Sell: type a question instead of picking.
+    await page.goto("/sell");
+    await page.getByRole("textbox", { name: "Search mandi prices" }).fill("onion price in Maharashtra, 40 quintal");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByText(/Ranked by money in your hand/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/40 qtl · Maharashtra · crop: onion/)).toBeVisible();
+
     await page.goto("/sell?crop=potato");
-    await expect(page.getByRole("button", { name: "Potato" })).toHaveClass(/bg-leaf/);
+    await expect(page.getByRole("button", { name: "Potato", exact: true })).toHaveClass(/bg-leaf/);
     await expect(page.getByText(/Best|in hand/i).first()).toBeVisible({ timeout: 20_000 });
   });
 
@@ -168,6 +196,9 @@ test.describe("Kisan Saathi", () => {
     await page.locator('input[type="file"]').setInputFiles(LEAF);
     await expect(page.getByText("Checking the photo…")).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByRole("button", { name: /crop|फसल/i }).last()).toBeVisible();
+    // Answers by typing instead of tapping -> the check runs (it used to reset to the intro).
+    await ask("ok check the leaf");
+    await expect(page.getByText(/Full report/).last()).toBeVisible({ timeout: 30_000 });
   });
 
   test("Talk mode: speaks, listens, re-asks on silence, and continues the conversation", async ({ page }) => {
@@ -202,6 +233,11 @@ test.describe("admin", () => {
     await expect(page.getByRole("cell", { name: /harm others|harm_others/ }).first()).toBeVisible();
     await page.goto("/admin/assistant");
     await expect(page.getByRole("heading", { name: "Kisan Saathi analytics" })).toBeVisible();
+    await page.goto("/admin/farm");
+    await expect(page.getByRole("heading", { name: /Farm activity/ })).toBeVisible();
+    await page.getByRole("button", { name: "Run live check" }).click();
+    await expect(page.getByText("Mandi prices")).toBeVisible();
+    await expect(page.getByText(/Fallback in use|Working/).first()).toBeVisible({ timeout: 20_000 });
   });
 });
 
