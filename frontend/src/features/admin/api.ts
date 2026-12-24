@@ -64,7 +64,7 @@ export interface SystemInfo {
   weather_enabled: boolean;
   demo_otp: boolean;
   default_admin_password: boolean;
-  storage: { db_bytes: number; uploads_files: number; uploads_bytes: number };
+  storage: { db_engine?: string; db_host?: string | null; db_bytes: number; uploads_files: number; uploads_bytes: number };
   models: { name: string; present: boolean; size_bytes: number }[];
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, BrainCircuit, CheckCircle2, CircleDashed, Cpu, Database, HardDrive, Layers, Server, XCircle } from "lucide-react";
+import { BrainCircuit, CheckCircle2, CircleDashed, Cpu, Database, HardDrive, Info, Layers, Server, XCircle } from "lucide-react";
 
 import { ErrorState } from "@/components/feedback/empty-state";
 import { Stagger, StaggerItem } from "@/components/motion/reveal";
@@ -74,8 +74,8 @@ export function SystemView() {
       ) : (
         <>
           {(s.default_admin_password || s.demo_otp) && (
-            <div role="alert" className="flex gap-3 rounded-2xl border border-[#f1dfb4] bg-amber-50 px-4 py-3.5 text-sm font-medium text-[#7a5a14]">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <div role="note" className="flex gap-3 rounded-2xl border border-line bg-paper-2 px-4 py-3.5 text-sm font-medium text-ink-2">
+              <Info className="mt-0.5 size-4 shrink-0 text-leaf" />
               <div className="space-y-1">
                 {s.default_admin_password && <p>{t("admin.system.warnPassword")}</p>}
                 {s.demo_otp && <p>{t("admin.system.warnOtp")}</p>}
@@ -99,8 +99,8 @@ export function SystemView() {
                 <Row label={t("admin.system.gemini")}><Status ok={s.gemini_ready} label={s.gemini_ready ? t("set.ready") : t("set.notConfigured")} /></Row>
                 <Row label={t("admin.system.translation")}>
                   <Status
-                    ok={s.translation.enabled ? (s.translation.loaded ? true : s.translation.error ? false : null) : null}
-                    label={!s.translation.enabled ? t("admin.system.off") : s.translation.loaded ? "IndicTrans2" : s.translation.error ? t("status.offline") : t("common.loading")}
+                    ok={s.translation.loaded || s.gemini_ready ? true : null}
+                    label={s.translation.loaded ? "IndicTrans2" : s.gemini_ready ? "Gemini" : t("admin.system.answersOnly")}
                   />
                 </Row>
                 <Row label="RAG">{s.rag_backend}</Row>
@@ -142,7 +142,7 @@ export function SystemView() {
                 <Row label="API">{n(`v${s.api.version}`)}</Row>
                 <Row label="Python">{s.api.python}</Row>
                 <Row label={t("admin.system.platform")}>{s.api.platform}</Row>
-                <Row label={t("admin.system.db")}><span className="flex items-center gap-1.5"><Database className="size-3.5 text-ink-3" />{n(fmtBytes(s.storage.db_bytes))}</span></Row>
+                <Row label={t("admin.system.db")}><span className="flex items-center gap-1.5"><Database className="size-3.5 text-ink-3" />{s.storage.db_engine === "PostgreSQL" ? `PostgreSQL${s.storage.db_host ? ` · ${s.storage.db_host}` : ""}` : n(fmtBytes(s.storage.db_bytes))}</span></Row>
                 <Row label={t("admin.system.uploads")}>
                   <span className="flex items-center gap-1.5"><HardDrive className="size-3.5 text-ink-3" />{n(`${s.storage.uploads_files} · ${fmtBytes(s.storage.uploads_bytes)}`)}</span>
                 </Row>
