@@ -255,3 +255,18 @@ def test_hindi_kb_answer_returns_parts_for_offline_hindi(monkeypatch):
     docs = [{"doc_id": "KB-lumpy_skin_disease", "condition": "lumpy_skin_disease", "text": DOCS[0]["text"]}]
     out = voice.answer_question("पशु का कैसे ध्यान रखें", "hi", retrieve=lambda q, k: docs)
     assert out["lang"] == "en" and out["answer_parts"] and len(out["answer_parts"]) >= 2
+
+
+def test_admin_farm_activity_and_data_sources(client, monkeypatch):
+    from src.farm_cycle import weather
+    monkeypatch.setattr(weather, "forecast", lambda place: {"available": True, "days": [{}] * 7, "data_source": "live"})
+    h = admin_auth()
+    farmer = client.get("/api/v1/admin/farm-activity", headers=h).json()
+    assert {"farmers", "plans", "animals", "crops_grown", "data_sources"} <= set(farmer)
+    names = [s["name"] for s in farmer["data_sources"]]
+    assert names[0] == "Mandi prices" and any(n.startswith("Gemini") for n in names)
+    assert farmer["data_sources"][0]["status"] == "unknown"  # no probe unless asked
+    probed = client.get("/api/v1/admin/farm-activity?probe=true", headers=h).json()["data_sources"]
+    assert probed[0]["status"] == "degraded" and "snapshot" in probed[0]["detail"]  # tests: no network -> snapshot
+    assert probed[1]["status"] == "ok"
+    assert client.get("/api/v1/admin/farm-activity").status_code in (401, 403)

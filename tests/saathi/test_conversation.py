@@ -286,3 +286,60 @@ def test_admin_safety_assistant_and_metrics(client, monkeypatch):
 
 def test_assistant_module_public_api_unchanged():
     assert callable(assistant.respond) and callable(assistant.list_sessions) and callable(assistant.session_messages)
+
+
+def _mismatch(client, monkeypatch, lang="hi"):
+    monkeypatch.setattr(task_router, "detect_domain", lambda p, mode=None: {"domain": "crop", "scores": {}, "method": "test"})
+    runs = []
+    monkeypatch.setattr(diagnosis_service, "run", lambda *a, **k: runs.append(a) or iter([{"type": "result", "data": FAKE_RESULT}]))
+    s = say(client, "मेरी गाय की जाँच करो" if lang == "hi" else "check my cow", lang=lang)["session_id"]
+    r = client.post("/api/v1/saathi/photo", files={"image": ("leaf.png", _png(), "image/png")},
+                    data={"session_id": s, "lang": lang}, headers=auth()).json()
+    assert r["status"] == "mismatch" and not runs
+    return s, runs
+
+
+@pytest.mark.parametrize("reply", ["फसल की जांच करो", "फोटो पहले भेजी गई थी उसका उपयोग करके जांच करो", "मैंने फोटो पहले भेजी थी",
+                                   "हाँ", "check the leaf", "use the same photo"])
+def test_typed_reply_to_photo_mismatch_runs_the_check(client, monkeypatch, reply):
+    """The user's real bug: typing/saying the choice instead of tapping reset Saathi to its intro."""
+    s, runs = _mismatch(client, monkeypatch)
+    r = say(client, reply, s, lang="hi")
+    assert r["status"] == "diagnosed" and r["card"]["type"] == "diagnosis" and runs, r["answer"]
+    assert "किसान साथी हूँ" not in r["answer"]
+    assert r["understood_by"] == "dialogue:pending-photo"
+
+
+@pytest.mark.parametrize("reply,status", [("मैं दूसरी फोटो भेजूँगा", "cancelled"), ("no", "cancelled"),
+                                          ("check my cow", "mismatch")])
+def test_typed_reply_cancel_or_insist(client, monkeypatch, reply, status):
+    s, runs = _mismatch(client, monkeypatch, lang="en")
+    r = say(client, reply, s)
+    assert r["status"] == status and not runs
+    if status == "mismatch":  # still pending: explained, buttons offered again, then the farmer agrees
+        assert "can't check your animal" in r["answer"] and r["photo_actions"]
+        assert say(client, "ok check it", s)["status"] == "diagnosed" and runs
+
+
+def test_topic_jump_keeps_photo_pending(client, monkeypatch):
+    s, runs = _mismatch(client, monkeypatch, lang="en")
+    assert say(client, "what is the weather tomorrow?", s)["intent"] == "weather"
+    assert say(client, "check the crop photo", s)["status"] == "diagnosed" and runs
+
+
+def test_llm_understands_what_rules_cannot(client, monkeypatch):
+    """Free speech the rules can't place goes to the (here: fake) LLM with the conversation state, then the real tool."""
+    prompts = []
+    monkeypatch.setattr(text_llm, "gemini_ready", lambda: True)
+    monkeypatch.setattr(text_llm, "generate_text", lambda p, **k: prompts.append(p) or
+                        '{"intent": "market", "crop": "onion", "state": "Maharashtra", "place": null, "animal_or_crop": null, "reply": null}')
+    monkeypatch.setattr(assistant, "tool_market", lambda *a, **k: ("onion prices ...", {"type": "market", "data": {}}, {}))
+    r = say(client, "woh laal wali sabzi ka kya haal hai aajkal")
+    assert r["intent"] == "market" and r["understood_by"] == "gemini" and "Conversation state" in prompts[0]
+
+
+def test_llm_resolves_unusual_photo_reply(client, monkeypatch):
+    s, runs = _mismatch(client, monkeypatch, lang="en")
+    monkeypatch.setattr(text_llm, "gemini_ready", lambda: True)
+    monkeypatch.setattr(text_llm, "generate_text", lambda p, **k: '{"choice": "use_detected"}')
+    assert say(client, "go ahead with what you have got", s)["status"] == "diagnosed" and runs
