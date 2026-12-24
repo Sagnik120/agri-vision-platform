@@ -20,12 +20,10 @@ export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
   useMotionValueEvent(scrollY, "change", (y) => setScrolled(y > 12));
 
-  const links = [
-    { href: "#why", label: t("nav.why") },
-    { href: "#features", label: t("nav.features") },
-    { href: "#how", label: t("nav.how") },
-    { href: "#zones", label: t("nav.zones") },
-  ];
+  const { lang } = useI18n();
+  const links = lang === "hi"
+    ? [{ href: "/#features", label: "सुविधाएं" }, { href: "/#saathi", label: "किसान साथी" }, { href: "/#evidence", label: "प्रमाण" }, { href: "/about", label: "हमारे बारे में" }]
+    : [{ href: "/#features", label: "Features" }, { href: "/#saathi", label: "Kisan Saathi" }, { href: "/#evidence", label: "Evidence" }, { href: "/about", label: "About" }];
 
   return (
     <motion.header
@@ -45,10 +43,10 @@ export function SiteHeader() {
         </Link>
         <nav className="hidden items-center gap-1 md:flex">
           {links.map((l) => (
-            <a key={l.href} href={l.href} className="group relative rounded-lg px-3 py-2 text-sm font-semibold text-ink-2 transition-colors hover:text-ink">
+            <Link key={l.href} href={l.href} className="group relative rounded-lg px-3 py-2 text-sm font-semibold text-ink-2 transition-colors hover:text-ink">
               {l.label}
               <span className="absolute inset-x-3 bottom-1 h-px origin-left scale-x-0 bg-ochre transition-transform duration-300 group-hover:scale-x-100" />
-            </a>
+            </Link>
           ))}
         </nav>
         <div className="flex items-center gap-2">
@@ -59,7 +57,7 @@ export function SiteHeader() {
           ) : (
             <>
               <Button href="/login" variant="ghost" size="sm" className="hidden sm:inline-flex">{t("nav.login")}</Button>
-              <Button href="/login?mode=signup" size="sm">{t("nav.getStarted")}</Button>
+              <Button href="/login?demo=1" size="sm">{lang === "hi" ? "डेमो देखें" : "Try demo"}</Button>
             </>
           )}
         </div>
