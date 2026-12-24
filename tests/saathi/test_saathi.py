@@ -134,7 +134,7 @@ def test_chat_planning_tool_and_hindi_fixed_text(client):
 
 def test_chat_memory_carries_crop_to_follow_up(client, monkeypatch):
     seen = {}
-    monkeypatch.setattr(assistant, "tool_market", lambda crop, state, region: (seen.setdefault("crop", crop) and "ok", {}))
+    monkeypatch.setattr(assistant, "tool_market", lambda crop, *a, **k: (seen.setdefault("crop", crop) and "ok", {}, {}))
     s = client.post("/api/v1/saathi/chat", json={"message": "my onion has purple blotch"}, headers=auth()).json()["session_id"]
     client.post("/api/v1/saathi/chat", json={"message": "what is the mandi price?", "session_id": s}, headers=auth())
     assert seen["crop"] == "onion"
