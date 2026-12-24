@@ -175,3 +175,41 @@ agri-vision-platform/
 
 ## Impact
 Specialist-grade triage on a low-end phone, in Hindi, without needing internet when the model is sure, and with honest escalation when it is not. Farmers lose fewer animals and less yield, and build a private health record of their farm over seasons.
+
+### Update — Saathi v3.1
+- Answering a photo question by **typing or speaking** ("फसल की जांच करो", "use the photo I sent") now runs the check.
+  It used to reset Saathi to its intro.
+- **Hybrid understanding:** clear requests are handled by rules; anything else goes to Gemini together with the
+  conversation state, within the free-tier budget. See DESIGN.md → "Saathi v3.1".
+- **Schemes:** the age field can be typed normally.
+- **Tests:** 12 new backend tests (including a fake-LLM path, so no API calls) and 2 new E2E checks; 11/11 E2E pass.
+
+### Setup: who does what
+[SETUP_GUIDE.md → "How this guide works"](SETUP_GUIDE.md#how-this-guide-works) splits setup into Part A (you), Part B (Claude) and Part C (reference):
+- **Part A:** your one-time web steps and keys (Gemini, data.gov.in, weather switch, demo login, Hugging Face, Neon, microphone).
+- **Part B:** the commands Claude runs for you once you say "Part A done": install, check the keys, tests on SQLite and
+  Postgres, build, E2E, evals and benchmarks, all within the Gemini free tier.
+
+### Update — search that works like search (Plan, Govt schemes, Sell)
+- **Type a question the way a farmer would.**
+  - "kam paani wali fasal 2 acre"
+  - "गाय का टीका"
+  - "onion price in Maharashtra, 40 quintal"
+
+  The app reads it (rules first; Gemini when a key is set and the rules can't), runs the real engine and shows ranked
+  results, with no query it shows suggestions for your farm:
+  - Plan: the 6-factor crop scorer;
+  - Schemes: the eligibility rule engine plus relevance ranking;
+  - Sell: the mandi ranker by money in hand.
+- **"How we got this"** under every result shows the real steps, data sources (live / cache / snapshot) and timings.
+  Plan also checks **today's mandi price** for the top crops.
+- **Live mandi prices without your own key:** if `DATA_GOV_IN_API_KEY` is empty, the app uses data.gov.in's public sample key
+  (5 pages of 10 rows, cached 6 h). Error replies are never cached, and mandis from other states are filtered out.
+  If it's rate-limited, the saved snapshot is shown.
+- **Admin → Farm activity:** crop plans, animals and farm profiles, plus a live health check of every data source.
+- **New eval** (`eval/search_eval.py`):
+  - queries understood: 95.7% → **100%** (23 EN / Hinglish / Hindi queries, after adding Hindi state names);
+  - scheme ranked first: **100%** vs 70% for keyword-only search (20 queries).
+
+  These are in-sample numbers, Gemini off.
+
