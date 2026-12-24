@@ -82,8 +82,8 @@
     "pred": "disease"
    }
   ],
-  "latency_us_p50": 43.3,
-  "latency_us_p95": 68.4
+  "latency_us_p50": 60.2,
+  "latency_us_p95": 88.7
  },
  "intents_holdout": {
   "n": 40,
@@ -195,8 +195,8 @@
     "pred": "off_topic"
    }
   ],
-  "latency_us_p50": 46.3,
-  "latency_us_p95": 63.3
+  "latency_us_p50": 62.5,
+  "latency_us_p95": 88.3
  },
  "retrieval": {
   "current_min_score": 6.0,
