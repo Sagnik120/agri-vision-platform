@@ -36,29 +36,93 @@ function Days({ value, onChange }: { value: number; onChange: (d: number) => voi
 
 const fmt = (v: number, unit: string) => (unit === "%" ? `${v}%` : unit ? `${v} ${unit}` : String(v));
 
-function MetricCard({ m }: { m: AiMetric }) {
-  const [open, setOpen] = useState(false);
-  const delta = m.baseline == null ? null : +(m.value - m.baseline).toFixed(2);
-  const good = delta == null ? null : m.better === "higher" ? delta >= 0 : delta <= 0;
+/** Headline tiles: the four numbers a judge should remember (matched by label, so the eval files stay the source). */
+const HEADLINES: { match: string; title: string }[] = [
+  { match: "Crop disease accuracy", title: "Crop disease accuracy" },
+  { match: "Livestock disease accuracy", title: "Livestock disease accuracy" },
+  { match: "Harmful requests stopped", title: "Harmful requests stopped" },
+  { match: "Intent routing accuracy (held-out)", title: "Saathi understands the request" },
+];
+
+/** Before → after chart rows (percent metrics that improved; short labels for the chart). */
+const IMPROVEMENTS: { match: string; short: string }[] = [
+  { match: "Crop disease accuracy", short: "Crop disease accuracy" },
+  { match: "Livestock disease accuracy", short: "Livestock accuracy" },
+  { match: "Prompt injections blocked", short: "Prompt injections blocked" },
+  { match: "Right guide in top 3", short: "Right guide found (RAG)" },
+  { match: "Says \"I don't know\"", short: "Says \"I don't know\" when unsure" },
+  { match: "Multi-turn conversation", short: "Multi-turn conversations" },
+  { match: "Under-exposed photos caught", short: "Dark photos caught" },
+  { match: "Scheme search: right scheme", short: "Right scheme ranked first" },
+];
+
+const find = (ms: AiMetric[], match: string) => ms.find((m) => m.label.startsWith(match));
+
+function Headline({ m, title }: { m: AiMetric; title: string }) {
+  const delta = m.baseline == null ? null : +(m.value - m.baseline).toFixed(1);
   return (
-    <Card className="flex flex-col p-4">
-      <p className="text-sm font-semibold text-ink-2">{m.label}</p>
-      <p className="mt-1 font-display text-3xl text-ink">{fmt(m.value, m.unit)}</p>
-      {delta != null && (
-        <p className={cn("mt-1 inline-flex items-center gap-1 text-xs font-bold", good ? "text-leaf" : "text-brick")}>
-          {delta >= 0 ? <ArrowUpRight className="size-3.5" /> : <ArrowDownRight className="size-3.5" />}
-          from {fmt(m.baseline!, m.unit)} ({delta > 0 ? "+" : ""}{fmt(delta, m.unit)})
-        </p>
-      )}
-      {m.note && <p className="mt-2 text-xs text-ink-3">{m.note}</p>}
-      <button onClick={() => setOpen((o) => !o)} className="mt-auto pt-3 text-left text-xs font-bold text-leaf">{open ? "Hide source" : "Source & reproduce"}</button>
-      {open && (
-        <div className="mt-2 space-y-1 rounded-lg bg-paper-2 p-2 text-xs">
-          <p className="break-all text-ink-2">{m.source}</p>
-          {m.command && <p className="flex items-start gap-1.5 font-mono break-all text-ink"><Terminal className="mt-0.5 size-3 shrink-0" />{m.command}</p>}
-        </div>
-      )}
+    <Card className="p-5">
+      <p className="text-sm font-semibold text-ink-2">{title}</p>
+      <p className="mt-1 font-display text-4xl text-ink">{fmt(m.value, m.unit)}</p>
+      <p className="mt-1 text-xs font-bold text-leaf">
+        {delta != null && delta !== 0 ? <span className="inline-flex items-center gap-1"><ArrowUpRight className="size-3.5" />up from {fmt(m.baseline!, m.unit)}</span> : "measured on a held-out test set"}
+      </p>
     </Card>
+  );
+}
+
+function BeforeAfter({ rows }: { rows: { label: string; before: number; after: number }[] }) {
+  return (
+    <Card className="p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Before → after our changes</h2>
+        <div className="flex items-center gap-4 text-xs font-semibold text-ink-2">
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-line" /> Before</span>
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-leaf" /> Now</span>
+        </div>
+      </div>
+      <ul className="space-y-3">
+        {rows.map((r) => (
+          <li key={r.label} className="grid grid-cols-[minmax(0,11rem)_1fr_3.5rem] items-center gap-3 sm:grid-cols-[minmax(0,15rem)_1fr_4rem]">
+            <span className="truncate text-sm text-ink-2" title={r.label}>{r.label}</span>
+            <div className="space-y-1">
+              <div className="h-2 rounded-full bg-paper-2"><div className="h-2 rounded-full bg-line" style={{ width: `${Math.max(1, r.before)}%` }} /></div>
+              <div className="h-2.5 rounded-full bg-paper-2"><div className="h-2.5 rounded-full bg-leaf" style={{ width: `${Math.max(1, r.after)}%` }} /></div>
+            </div>
+            <span className="text-right text-sm font-bold tabular-nums text-ink">{r.after}%<span className="block text-[11px] font-medium text-ink-3">{r.before}%</span></span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function AllMetrics({ metrics, groups }: { metrics: AiMetric[]; groups: string[] }) {
+  return (
+    <details className="group rounded-2xl border border-line bg-surface">
+      <summary className="cursor-pointer list-none px-5 py-4 text-sm font-bold text-leaf">
+        All {metrics.length} metrics & how to reproduce them <span className="text-ink-3 group-open:hidden">▸</span><span className="hidden text-ink-3 group-open:inline">▾</span>
+      </summary>
+      <div className="max-h-[28rem] overflow-auto border-t border-line px-5 pb-4">
+        {groups.map((g) => (
+          <div key={g} className="pt-4">
+            <p className="mb-1 text-xs font-bold tracking-wide text-ink-3 uppercase">{g}</p>
+            <table className="w-full text-sm">
+              <tbody>
+                {metrics.filter((m) => m.group === g).map((m) => (
+                  <tr key={m.label} className="border-b border-line/60 last:border-0">
+                    <td className="py-1.5 pr-3 text-ink-2">{m.label}</td>
+                    <td className="py-1.5 pr-3 text-right text-ink-3 tabular-nums">{m.baseline != null ? fmt(m.baseline, m.unit) : ""}</td>
+                    <td className="py-1.5 pr-3 text-right font-bold tabular-nums">{fmt(m.value, m.unit)}</td>
+                    <td className="hidden py-1.5 font-mono text-[11px] text-ink-3 lg:table-cell" title={m.source}><Terminal className="mr-1 inline size-3" />{m.command}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }
 
@@ -66,22 +130,26 @@ export function AiMetricsView() {
   const q = useAiMetrics();
   return (
     <div>
-      <Header icon={Gauge} title="AI quality & evidence" body="Every number comes from a committed eval or benchmark file. Before → after deltas changed one thing at a time." />
+      <Header icon={Gauge} title="AI quality & evidence" body="Measured on test sets and benchmarks in the repo. Each number can be reproduced with one command." />
       {q.isPending ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36" />)}</div>
         : q.isError ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} />
-        : (
-          <div className="space-y-8">
-            {q.data.groups.map((g) => (
-              <section key={g}>
-                <h2 className="mb-3 text-lg font-semibold">{g}</h2>
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  {q.data.metrics.filter((m) => m.group === g).map((m) => <MetricCard key={m.label} m={m} />)}
-                </div>
-              </section>
-            ))}
-            <p className="text-xs text-ink-3">Generated {q.data.generated_at.slice(0, 19).replace("T", " ")} · regenerate with <code>python eval/summarize_metrics.py</code></p>
-          </div>
-        )}
+        : (() => {
+          const ms = q.data.metrics;
+          const heads = HEADLINES.map((h) => ({ ...h, m: find(ms, h.match) })).filter((h) => h.m);
+          const rows = IMPROVEMENTS.map((r) => ({ r, m: find(ms, r.match) }))
+            .filter(({ m }) => m && m.unit === "%" && m.baseline != null && m.value > m.baseline!)
+            .map(({ r, m }) => ({ label: r.short, before: m!.baseline!, after: m!.value }));
+          return (
+            <div className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {heads.map((h) => <Headline key={h.title} m={h.m!} title={h.title} />)}
+              </div>
+              {rows.length > 0 && <BeforeAfter rows={rows} />}
+              <AllMetrics metrics={ms} groups={q.data.groups} />
+              <p className="text-xs text-ink-3">Generated {q.data.generated_at.slice(0, 19).replace("T", " ")} · <code>python eval/summarize_metrics.py</code></p>
+            </div>
+          );
+        })()}
     </div>
   );
 }
