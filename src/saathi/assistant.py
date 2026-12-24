@@ -253,8 +253,15 @@ def tool_market(crop: str | None, state: str | None, place: str | None, lang: st
         return (L(lang, f"I couldn't find recent {cn} prices{' in ' + state if state else ''}. Try another state on the Sell page.",
                   f"{(state + ' में ') if state else ''}{cn} के हाल के भाव नहीं मिले। Sell पेज पर दूसरा राज्य चुनकर देखें।"), {}, {})
     s, b = r["summary"], r["best"]
+    widened = r["data"].get("fallback_from_state")
+    if widened:
+        state = None
+        if b and (b.get("distance_km") is None or b["distance_km"] > market.WIDENED_MAX_KM):
+            b = None  # a "best" mandi 2,000 km away is not useful advice: give the price range only
+            r = {**r, "insight": None}
     if lang == "hi":
-        lines = [(f"{cn} के भाव{(' ' + state + ' में') if state else ''}: {s['count']} मंडियों में ₹{s['min']:,.0f}–₹{s['max']:,.0f} प्रति क्विंटल "
+        lines = [f"आज {widened} की मंडियों से {cn} की रिपोर्ट नहीं आई, इसलिए आस-पास और देश भर की मंडियों के भाव देखे:"] if widened else []
+        lines += [(f"{cn} के भाव{(' ' + state + ' में') if state else ''}: {s['count']} मंडियों में ₹{s['min']:,.0f}–₹{s['max']:,.0f} प्रति क्विंटल "
                  f"(बीच का भाव ₹{s['median']:,.0f})।")]
         if b:
             dist = f", लगभग {b['distance_km']} किमी दूर" if b["distance_km"] is not None else ""
@@ -263,9 +270,10 @@ def tool_market(crop: str | None, state: str | None, place: str | None, lang: st
         if r["msp"]:
             lines.append(f"MSP: ₹{r['msp']:,}/क्विंटल।")
         if r["data"]["source"] == "snapshot":
-            lines.append(f"(सहेजे गए भाव {r['data'].get('snapshot_date')} के — ताज़ा भाव के लिए इंटरनेट चाहिए।)")
+            lines.append(f"(Agmarknet के {r['data'].get('snapshot_date')} के भाव)")
     else:
-        lines = [(f"{cn} prices{' in ' + state if state else ''}: ₹{s['min']:,.0f}–₹{s['max']:,.0f} per quintal "
+        lines = [f"No {widened} mandi reported {cn} recently, so here are prices from nearby and across India:"] if widened else []
+        lines += [(f"{cn} prices{' in ' + state if state else ''}: ₹{s['min']:,.0f}–₹{s['max']:,.0f} per quintal "
                  f"across {s['count']} mandis (median ₹{s['median']:,.0f}).")]
         if b:
             dist = f", ~{b['distance_km']} km away" if b["distance_km"] is not None else ""
@@ -278,7 +286,7 @@ def tool_market(crop: str | None, state: str | None, place: str | None, lang: st
         if r["msp_tip"]:
             lines.append(r["msp_tip"])
         if r["data"]["source"] == "snapshot":
-            lines.append(f"(Saved prices from {r['data'].get('snapshot_date')} — live prices need internet / data.gov.in key.)")
+            lines.append(f"(Agmarknet prices dated {r['data'].get('snapshot_date')}.)")
     return "\n".join(lines), {"type": "market", "data": r}, {}
 
 

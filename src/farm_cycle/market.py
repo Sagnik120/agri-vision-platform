@@ -132,12 +132,23 @@ def fetch_prices(crop: str, state: str | None, limit: int = 100) -> tuple[list[d
     return out, meta
 
 
+WIDENED_MAX_KM = 800
+
+
 def best_markets(crop: str, state: str | None, farm_location: str | None, quantity_qtl: float = 10.0,
                  transport_rs_per_qtl_km: float = DEFAULT_TRANSPORT_RS_PER_QTL_KM,
                  market_charges_pct: float = DEFAULT_MARKET_CHARGES_PCT) -> dict:
     import time
     t0 = time.perf_counter()
     rows, meta = fetch_prices(crop, state)
+    asked_state = state
+    if state and not rows:
+        # No mandi in this state reported this crop recently: show all-India prices (clearly labelled)
+        # instead of a dead end. Distances are still measured from the farm.
+        rows, meta = fetch_prices(crop, None)
+        if rows:
+            meta["fallback_from_state"] = state
+            state = None
     t_fetch = round((time.perf_counter() - t0) * 1000, 1)
     c = catalog.crops().get(crop, {})
     msp = c.get("price_qtl") if c.get("price_basis", "").startswith(("MSP", "FRP")) else None
@@ -150,6 +161,9 @@ def best_markets(crop: str, state: str | None, farm_location: str | None, quanti
         if k not in by_market or r["modal_price"] > by_market[k]["modal_price"]:
             by_market[k] = r
     markets = sorted(by_market.values(), key=lambda r: -r["modal_price"])
+    if len(markets) >= 5:  # drop obvious reporting slips (e.g. ₹0.5/qtl) that distort min / best
+        med = sorted(m["modal_price"] for m in markets)[len(markets) // 2]
+        markets = [m for m in markets if m["modal_price"] >= 0.2 * med]
     for m in markets:
         m["distance_km"] = None
     if origin:
@@ -172,7 +186,14 @@ def best_markets(crop: str, state: str | None, farm_location: str | None, quanti
         m["net_per_qtl"] = round(m["modal_price"] - transport - charges)
         m["net_total"] = round(m["net_per_qtl"] * quantity_qtl)
         m["below_msp"] = bool(msp and m["modal_price"] < msp)
-    ranked = sorted(markets, key=lambda r: (r["distance_km"] is None, -r["net_per_qtl"]))
+    pool_for_rank = markets
+    if meta.get("fallback_from_state"):
+        near = [m for m in markets if m["distance_km"] is not None and m["distance_km"] <= WIDENED_MAX_KM]
+        pool_for_rank = near + [m for m in markets if m not in near] if near else markets
+    widened = bool(meta.get("fallback_from_state"))
+    ranked = sorted(pool_for_rank, key=lambda r: (
+        widened and not (r["distance_km"] is not None and r["distance_km"] <= WIDENED_MAX_KM),
+        r["distance_km"] is None, -r["net_per_qtl"]))
     best = ranked[0] if ranked else None
     nearest = min((m for m in markets if m["distance_km"] is not None), key=lambda m: m["distance_km"], default=None)
     insight = None
@@ -186,11 +207,13 @@ def best_markets(crop: str, state: str | None, farm_location: str | None, quanti
     located = sum(1 for m in markets if m["distance_km"] is not None)
     trace = [
         {"step": "fetch", "label": ("Fetched today's prices from data.gov.in (Agmarknet)" if src in ("live", "cache", "stale_cache")
-                                    else "Used the saved Agmarknet snapshot" if src == "snapshot" else "Price service unavailable"),
+                                    else "Used the saved Agmarknet snapshot" if src == "snapshot" else "No recent price reports found"),
          "detail": f"{len(rows)} price reports" + (f" of {meta['total_available']} for {meta['commodity']}"
                                                    if meta.get("total_available") else "") + (f" in {state}" if state else " across India")
                    + (f" · {meta['requests']} API requests" if meta.get("requests") else ""),
          "source": src, "ms": t_fetch},
+        *([{"step": "widen", "label": f"No recent reports from {asked_state}, so compared mandis across India",
+            "detail": "nearest mandis ranked first by money in hand", "ms": 0.0}] if meta.get("fallback_from_state") else []),
         {"step": "dedupe", "label": f"Grouped into {len(markets)} mandis", "detail": "best grade per mandi", "ms": 0.0},
         {"step": "distance", "label": "Measured road distance from your farm" if origin else "Distance skipped",
          "detail": f"{located} of {min(len(markets), MAX_GEOCODED_MARKETS)} mandis located (OpenStreetMap / Open-Meteo geocoding)"
@@ -201,7 +224,7 @@ def best_markets(crop: str, state: str | None, farm_location: str | None, quanti
     ]
     return {
         "trace": trace,
-        "crop": crop, "commodity": meta["commodity"], "state": state, "quantity_qtl": quantity_qtl,
+        "crop": crop, "commodity": meta["commodity"], "state": state, "requested_state": asked_state, "quantity_qtl": quantity_qtl,
         "origin": origin, "msp": msp, "msp_basis": c.get("price_basis") if msp else None,
         "markets": ranked[:20], "best": best, "nearest": nearest, "insight": insight,
         "summary": {"count": len(markets), "min": min(prices) if prices else None, "max": max(prices) if prices else None,
