@@ -60,3 +60,39 @@ def test_search_quota_pauses_search_but_not_text(monkeypatch):
     assert models.calls == 1, "after the first 429, search is paused instead of retried"
     assert text_llm.search_status()["available"] is False and "429" in text_llm.search_status()["reason"]
     assert text_llm.generate_text("hello") == "OK"  # text generation unaffected, breaker still closed
+
+
+def test_text_quota_pauses_text_calls(monkeypatch):
+    from src.zone2_cloud.gemini import text_llm
+    monkeypatch.setattr(text_llm, "gemini_ready", lambda: True)
+    monkeypatch.setattr(text_llm.BUDGET, "take", lambda kind="text": True)
+    monkeypatch.setitem(text_llm._TEXT_PAUSE, "until", 0.0)
+    calls = []
+
+    class Models:
+        def generate_content(self, **kw):
+            calls.append(1)
+            raise RuntimeError("429 RESOURCE_EXHAUSTED quota")
+
+    class C:
+        models = Models()
+
+    monkeypatch.setattr(text_llm, "_client", lambda: C())
+    assert text_llm.generate_text("hi") is None
+    assert text_llm.generate_text("hi again") is None  # paused: not sent
+    assert len(calls) == 1
+    assert text_llm.text_paused_for() > 0
+    text_llm._TEXT_PAUSE["until"] = 0.0
+
+
+def test_retry_skips_quota_errors():
+    from src.zone2_cloud.resilience import retry_with_backoff
+    n = []
+
+    def boom():
+        n.append(1)
+        raise RuntimeError("429 RESOURCE_EXHAUSTED")
+    import pytest
+    with pytest.raises(RuntimeError):
+        retry_with_backoff(boom, attempts=3, sleep=lambda s: None, retry_quota=False)
+    assert len(n) == 1
