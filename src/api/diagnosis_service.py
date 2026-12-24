@@ -59,6 +59,24 @@ def sidecar_path(observation_id: int) -> Path:
     return settings.upload_dir / f"{observation_id}.json"
 
 
+_ANIMAL_TERMS = ("foot_and_mouth", "foot and mouth", "lumpy", "mastitis", "anthrax", "brucell", "bird flu", "avian",
+                 "hemorrhagic", "haemorrhagic", "black quarter", "theileri", "babesi", "cattle", "buffalo",
+                 "goat", "sheep", "poultry", "hoof", "udder")
+_CROP_TERMS = ("tomato", "potato", "wheat", "maize", "corn", "rice", "paddy", "apple", "grape", "pepper", "peach",
+               "cherry", "orange", "squash", "strawberry", "soybean", "blueberry", "raspberry", "cotton", "sugarcane",
+               "blight", "leaf", "mildew", "mosaic", "rust", "scab", "septoria", "spider mite")
+
+
+def domain_mismatch(domain: str | None, condition: str | None) -> bool:
+    """True when the label belongs to the other domain, e.g. a crop photo 'diagnosed' with foot-and-mouth."""
+    c = str(condition or "").lower().replace("___", " ")
+    if domain == "crop":
+        return any(t in c for t in _ANIMAL_TERMS)
+    if domain == "livestock":
+        return any(t in c for t in _CROP_TERMS)
+    return False
+
+
 def image_path_for(observation_id: int) -> Path | None:
     for ext in _IMAGE_EXTS:
         p = settings.upload_dir / f"{observation_id}{ext}"
@@ -181,6 +199,12 @@ def run(
             "cloud_latency_ms": cloud.get("_latency_ms"),
         }
 
+    # Never a crop record with an animal disease (or the reverse): that is a routing/LLM slip, not a diagnosis.
+    if domain_mismatch(actual_domain, condition):
+        condition, certainty = "Unknown", "insufficient_evidence"
+        adv = {"summary": UNSURE_SUMMARY, "actions": [RETAKE_ACTION, "Show it to your local KVK or veterinary officer."],
+               "warning": ""}
+
     # Notifiable animal disease (FMD, lumpy skin, bird flu…): raise an admin safety alert for the region.
     from src.zone2_cloud.guardrails import _is_reportable
     if _is_reportable(str(condition)) or _is_reportable(str(gate.get("prediction", ""))):
@@ -229,6 +253,8 @@ def run(
     detail = _jsonable(detail)
 
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
+    for old in _IMAGE_EXTS:  # a leftover photo with the same id (another database) must never show for this record
+        (settings.upload_dir / f"{obs_id}{old}").unlink(missing_ok=True)
     shutil.copyfile(image_path, settings.upload_dir / f"{obs_id}{image_ext}")
     sidecar_path(obs_id).write_text(json.dumps(detail, ensure_ascii=False, indent=2))
 
