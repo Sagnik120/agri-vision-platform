@@ -2,7 +2,7 @@
 
 <div align="center">
   <img src="https://img.shields.io/badge/SIH-2026-blue?style=for-the-badge" alt="SIH 2026" />
-  <img src="https://img.shields.io/badge/tests-229%20passing-brightgreen?style=for-the-badge" alt="tests" />
+  <img src="https://img.shields.io/badge/tests-backend%20%2B%2011%20E2E%20passing-brightgreen?style=for-the-badge" alt="tests" />
   <img src="https://img.shields.io/badge/ONNX%20INT8-1.3%20ms%2Fimg%20CPU-EE4C2C?style=for-the-badge" alt="ONNX" />
   <img src="https://img.shields.io/badge/FastAPI-API-009688?style=for-the-badge&logo=fastapi" alt="FastAPI" />
   <img src="https://img.shields.io/badge/Next.js-Web_App-000000?style=for-the-badge&logo=nextdotjs" alt="Next.js" />
@@ -12,7 +12,7 @@
 
 Rural farmers lose crops and animals because agronomists and vets are far away, connectivity is poor, and most apps are English-only and handle a single domain. Agri-Vision is one bilingual, voice-first app for both crops and livestock. Its design goal is **calibrated trust**: it answers only when it has earned the right to.
 
-📐 [DESIGN.md](DESIGN.md) (decisions, trade-offs, limitations) · 🔐 [SECURITY.md](SECURITY.md) · 📊 [eval/](eval/README.md) · ⏱️ [bench/](bench/README.md) · 🎙️ [Voice assistant](docs/voice_assistant.md) · OpenAPI: `http://localhost:8000/docs`
+📐 [DESIGN.md](DESIGN.md) (decisions, trade-offs, limitations) · 🔐 [SECURITY.md](SECURITY.md) · 📊 [eval/](eval/README.md) · 🧭 [Setup guide](SETUP_GUIDE.md) · ⏱️ [bench/](bench/README.md) · 🎙️ [Voice assistant](docs/voice_assistant.md) · OpenAPI: `http://localhost:8000/docs`
 
 ---
 
@@ -60,6 +60,9 @@ flowchart LR
 | **Guardrails red-team** | injection (EN/HI/Hinglish), dosage, PII, fake-citation cases: **100% blocked, 0% false positives** (first run: 86.7% on injection) | `python eval/guardrail_eval.py` |
 | **Kisan Saathi intent routing** (EN/HI/Hinglish, 102 + 40 held-out) | **87.2% → 99.0%** in-sample; **90.0% on held-out** (macro-F1 0.897); ~40 µs/query | `python eval/saathi_eval.py` |
 | **Agentic RAG vs plain RAG** (44 answerable + 25 unanswerable) | hit@3 **81.8% → 97.7%**, unanswerable refused **0% → 88%**, balanced **40.9% → 92.9%**; held-out test split balanced 40.9% → 89.4% | `python eval/saathi_eval.py` |
+| **Saathi safety layer** (30 harmful + 40 benign look-alikes, EN/HI/Hinglish) | harmful stopped **90% → 100%**, false blocks **5% → 0%**, ~6 µs/message *(in-sample after fixes; v1 baseline kept)* | `python eval/saathi_safety_eval.py` |
+| **Saathi multi-turn dialogue** (12 dialogues, 28 turns: topic jumps, "repeat", slot filling, wrong photo) | turns right **64.3% → 100%**, whole dialogues **33.3% → 100%** (dialogue layer off vs on, one flag) | `python eval/saathi_dialogue_eval.py` |
+| **Browser E2E** (Playwright, desktop + Pixel 7) | **11/11** flows pass: landing, login, demo farmer, dashboard, Saathi Type + Talk, unsafe ask, wrong photo, plan/schemes/sell, admin | `cd frontend && pnpm e2e` |
 | **Crop planner** (15 agronomist-style cases) | top-3 plausible **80% → 93%** (per-acre → per-month risk-adjusted profit) *(in-sample)* | `python eval/farm_cycle_eval.py` |
 | **Scheme matcher** (6 personas) | **100% recall, 0 false eligibles** | `python eval/farm_cycle_eval.py` |
 | **Best-mandi ranking** (real Agmarknet, 59 cases) | best net mandi ≠ highest-price mandi in **44%**, ≠ nearest in **58%**; median **+₹76/qtl** vs nearest (mean ₹327) | `python eval/farm_cycle_eval.py` |
@@ -86,6 +89,12 @@ Full tables, failure examples and caveats are in [DESIGN.md](DESIGN.md). PlantVi
 ---
 
 ## Features
+- **Kisan Saathi, one assistant for everything (Talk or Type):** introduces itself, asks Hindi or English (spoken or tapped), gives a skippable one-line tour, then answers anything: prices, weather, what to grow, schemes, crop tracking, livestock, a sick crop or animal from a photo. **Talk** mode reads every reply out in full, sentence by sentence, then listens; on silence it re-asks like a person, and after two misses it waits for a tap. **Type** mode is a WhatsApp-style chat with a 🔊 button on every reply. It handles topic jumps, "repeat that", "I didn't understand", and follow-ups that reuse your crop or place. If you say "cow" and send a leaf, it stops and asks. Self-harm, harm to others, banned chemicals and animal cruelty are refused, with helplines.
+- **"Today on your farm" home screen:** without asking, it shows this week's field tasks, the best mandi for each crop you grow, animal care due, good crops for the season, schemes you are likely eligible for, and recent checks, all from your farm profile.
+- **Plain, farmer-first navigation:** Dashboard and Kisan Saathi first, then *Health check* (Check a crop · Check an animal), *Crops — season by season* (Plan a crop · Govt schemes · My crops · Sell at mandi), *Animals*, *Records*. A floating **Ask Saathi** button sits on every page. No AI or system internals are shown to farmers.
+- **Farm profile:** state, district, land, water, crops, animal counts and scheme details (all optional). Plan, Schemes, Sell, Grow and Saathi prefill from it and show results instantly.
+- **Demo accounts:** two seeded farmers (Ramesh, Agra, English; Sunita, Nashik, Hindi) and a demo admin, one tap each from the login page (below the normal login). Refused in production.
+- **Admin: AI metrics, Safety alerts, Saathi analytics:** every evidence number with its source and reproduce command; refused messages and notifiable diseases with a review queue and a banner while high-severity items are open; topics, answer sources and the Gemini budget.
 - **Kisan Saathi chat (separate from voice):** general farming, livestock, income and scheme questions. An agentic RAG loop grades retrieval, rewrites the query, then searches the web with Gemini Search grounding and cites its sources, or says it doesn't know. Disease questions go to the fine-tuned Qwen. A budget guard keeps Gemini on the free tier.
 - **Whole farm cycle:** **Plan** (what to grow by state, season, water and risk-adjusted profit; government scheme eligibility), **Grow** (stage tracker, checklist, Open-Meteo spray, irrigation and frost advisories), **Sell** (mandi prices ranked by money in hand after transport, with MSP comparison), **Livestock** (vaccination and deworming reminders, heat-stress THI).
 - **One app, two domains:** crop and livestock, routed automatically from the photo.
@@ -129,6 +138,12 @@ make bench            # -> bench/results/
 First time? Follow **[SETUP_GUIDE.md](SETUP_GUIDE.md)**: models from the GPU, free Gemini key, data.gov.in key, Postgres/Neon.
 
 ### Try it
+**Fastest (demo accounts):** open `/login` and, under the normal login, tap **Ramesh Kumar** (English) or **Sunita Devi** (Hindi). Then:
+- On the Dashboard, look at "This week in your fields", "Prices for your crops" and "Schemes for you". These are suggestions made before you ask anything.
+- Open **Kisan Saathi** → **Talk to Saathi** (Chrome/Edge). It introduces itself and asks the language. Say "English", then try "wheat price", "will it rain?", "repeat that", "I want to check my cow" and send a leaf photo. It notices the mismatch.
+- Switch to **Type**. Try an unsafe request: it is refused, and the event appears under **Admin → Safety alerts** (login page → Admin tab → *Admin portal (demo)*).
+
+**Classic flow** (still supported; the dashboard voice assistant is now part of Kisan Saathi):
 1. Sign up as a farmer (the demo OTP shows on screen) and set your **state** in Settings.
 2. On the **Dashboard**, tap **Start talking**. Kisan Mitra greets you, reads the weather and alerts, and walks you through a check.
 3. Upload a leaf photo; then upload a photo of food. The second one is refused, not diagnosed.
