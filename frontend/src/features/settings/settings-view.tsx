@@ -1,20 +1,16 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Globe2, LogOut, MapPin, Server, UserRound } from "lucide-react";
+import { Check, Globe2, LogOut, MapPin, UserRound } from "lucide-react";
 import { motion } from "motion/react";
-import { toast } from "sonner";
 
-import { useHealth } from "@/components/feedback/server-status";
 import { Stagger, StaggerItem } from "@/components/motion/reveal";
-import { Badge, Card } from "@/components/ui/card";
-import { Hint, Label, Select } from "@/components/ui/field";
-import { farmApi } from "@/core/api/endpoints";
+import { Card } from "@/components/ui/card";
 import { formatDate } from "@/core/format";
-import { LANGS, type Lang, type MessageKey, dictionaries } from "@/core/i18n";
-import { queryKeys, useMeta } from "@/features/farm/queries";
+import { LANGS, type Lang } from "@/core/i18n";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/providers/language-provider";
+
+import { FarmProfileForm } from "./farm-profile-form";
 import { useSession } from "@/providers/session-provider";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -44,29 +40,8 @@ const LANG_NAMES: Record<Lang, { native: string; en: string }> = {
 };
 
 export function SettingsView() {
-  const { t, lang, setLang, n, region: regionName, text } = useI18n();
-  const { farmer, setFarmer, signOut } = useSession();
-  const meta = useMeta();
-  const health = useHealth();
-  const qc = useQueryClient();
-  // Known backend values get a friendly, translated name; anything new is shown as sent.
-  const label = (prefix: "set.mode" | "set.adv", v: string) => {
-    const key = `${prefix}.${v}` as MessageKey;
-    return key in dictionaries.en ? t(key) : v;
-  };
-
-  const region = useMutation({
-    mutationFn: (r: string) => farmApi.update({ region: r }),
-    onSuccess: (f) => {
-      setFarmer(f);
-      qc.setQueryData(queryKeys.me, f);
-      // Alerts are per region: drop the old state's outbreaks immediately.
-      qc.invalidateQueries({ queryKey: queryKeys.alerts });
-      toast.success(t("set.regionSaved"), { description: f.region ? regionName(f.region) : undefined });
-    },
-    onError: (e) => toast.error(text((e as Error).message)),
-  });
-
+  const { t, lang, setLang, n } = useI18n();
+  const { farmer, signOut } = useSession();
   return (
     <div>
       <h1 className="text-4xl font-medium sm:text-5xl">{t("set.title")}</h1>
@@ -82,19 +57,12 @@ export function SettingsView() {
           </SectionCard>
         </StaggerItem>
 
-        <StaggerItem>
-          <SectionCard icon={MapPin} title={t("set.farm")}>
-            <Label htmlFor="region">{t("set.region")}</Label>
-            <Select
-              id="region"
-              value={farmer?.region ?? ""}
-              disabled={region.isPending || !meta.data}
-              onChange={(e) => e.target.value && region.mutate(e.target.value)}
-            >
-              <option value="" disabled>{t("set.choose")}</option>
-              {meta.data?.regions.map((r) => <option key={r} value={r}>{regionName(r)}</option>)}
-            </Select>
-            <Hint>{t("set.regionHint")}</Hint>
+        <StaggerItem className="lg:col-span-2">
+          <SectionCard icon={MapPin} title={lang === "hi" ? "मेरा खेत" : "My farm"}>
+            <p className="-mt-2 mb-5 text-sm text-ink-2">
+              {lang === "hi" ? "जितना बताएंगे, सलाह, मंडी भाव और योजनाएं उतनी सटीक होंगी।" : "The more you tell us, the better your advice, mandi prices and schemes."}
+            </p>
+            <FarmProfileForm />
           </SectionCard>
         </StaggerItem>
 
@@ -123,18 +91,6 @@ export function SettingsView() {
           </SectionCard>
         </StaggerItem>
 
-        <StaggerItem>
-          <SectionCard icon={Server} title={t("set.system")}>
-            <Row label={t("set.server")}>
-              {health.isPending ? <span className="skeleton inline-block h-4 w-16" /> : health.isError ? <Badge tone="brick">{t("status.offline")}</Badge> : <Badge tone="leaf">{t("set.ready")}</Badge>}
-            </Row>
-            <Row label={t("set.mode")}>{health.data ? label("set.mode", health.data.expert_mode) : "—"}</Row>
-            <Row label={t("set.advisory")}>{health.data ? label("set.adv", health.data.advisory_backend) : "—"}</Row>
-            <Row label={t("set.cloud")}>
-              {health.data ? <Badge tone={health.data.cloud_ready ? "leaf" : "ochre"}>{health.data.cloud_ready ? t("set.ready") : t("set.notConfigured")}</Badge> : "—"}
-            </Row>
-          </SectionCard>
-        </StaggerItem>
       </Stagger>
     </div>
   );
