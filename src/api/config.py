@@ -65,6 +65,8 @@ def unsafe_production_settings(s: Settings | None = None) -> list[str]:
         problems.append("AGRIVISION_API_SECRET must be set to a random value of 32+ characters")
     if s.admin_password == _DEFAULT_ADMIN_PASSWORD or len(s.admin_password) < 12:
         problems.append("ADMIN_PASSWORD must be changed (12+ characters)")
+    if os.environ.get("AGRIVISION_DEMO_LOGIN", "true").strip().lower() in ("1", "true", "yes", "on"):
+        problems.append("AGRIVISION_DEMO_LOGIN must be false (one-tap demo farmer/admin logins)")
     if s.demo_otp:
         problems.append("AGRIVISION_DEMO_OTP must be false (OTP codes would be returned to the client)")
     return problems
