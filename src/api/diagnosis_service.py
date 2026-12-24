@@ -181,6 +181,13 @@ def run(
             "cloud_latency_ms": cloud.get("_latency_ms"),
         }
 
+    # Notifiable animal disease (FMD, lumpy skin, bird flu…): raise an admin safety alert for the region.
+    from src.zone2_cloud.guardrails import _is_reportable
+    if _is_reportable(str(condition)) or _is_reportable(str(gate.get("prediction", ""))):
+        from src.saathi import safety
+        safety.log_event(source="diagnosis", category="notifiable_disease", severity="high",
+                         excerpt=clean_label(condition if not _is_unknown(condition) else gate.get("prediction")),
+                         action="vet escalation advised", farm_id=farm_id, region=region)
     diag_id = farm_memory.save_diagnosis(obs_id, condition=condition, certainty=certainty,
                                          final_confidence=gate.get("final_confidence", 0.0))
     farm_memory.save_advisory(diag_id, source=source, summary=adv.get("summary", ""),
@@ -242,7 +249,8 @@ def load_detail(farm_id: str, observation_id: int) -> dict | None:
             "prediction": row["image_prediction"], "condition": clean_label(row["condition"]),
             "certainty": row["certainty"], "confidence": row["final_confidence"] or 0.0,
             "visual_confidence": row["visual_confidence"] or 0.0, "summary": row["summary"] or "",
-            "actions": [], "warning": "", "top_predictions": [], "citations": [],
+            "actions": json.loads(row.get("actions_json") or "[]"), "warning": row.get("warning") or "",
+            "top_predictions": [], "citations": [],
             "farmer_text": row["farmer_text"] or "", "context": {},
         }
     detail["created_at"] = row["created_at"]

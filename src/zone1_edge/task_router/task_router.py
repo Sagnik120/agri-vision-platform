@@ -118,3 +118,30 @@ if __name__ == "__main__":
     p.add_argument("image_path")
     args = p.parse_args()
     print(json.dumps(route(args.domain, args.image_path), indent=2))
+
+
+def detect_domain(image_path: str, mode: str = None) -> dict:
+    """Only the router decision (no expert run): {"domain": crop|livestock|none, "scores": {...}, "method": ...}.
+
+    Used by Kisan Saathi to catch "I said cow but sent a leaf" BEFORE a diagnosis is run and saved.
+    """
+    from src.zone1_edge import config
+    if mode == "mock" or config.EXPERT_MODE == "mock":
+        name = image_path.lower()
+        if any(w in name for w in ["crop", "tomato", "potato", "maize", "pepper", "plant", "leaf"]):
+            return {"domain": "crop", "scores": {}, "method": "filename"}
+        if any(w in name for w in ["livestock", "cow", "cattle", "animal", "health", "goat", "buffalo"]):
+            return {"domain": "livestock", "scores": {}, "method": "filename"}
+        return {"domain": "none", "scores": {}, "method": "filename"}
+    try:
+        from PIL import Image
+
+        from src.zone1_edge.semantic import clip_zero_shot as clip
+        res = clip.classify(Image.open(image_path), DOMAIN_PROMPTS)
+        scores = {lbl: round(float(p), 3) for lbl, p in res}
+        top = res[0][0]
+        domain = "crop" if top == DOMAIN_PROMPTS[0] else "livestock" if top == DOMAIN_PROMPTS[1] else "none"
+        return {"domain": domain, "scores": scores, "method": "clip"}
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Semantic router failed (%s), falling back to heuristic.", e)
+        return detect_domain(image_path, mode="mock")
