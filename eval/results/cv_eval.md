@@ -1,52 +1,41 @@
 # CV + OOD eval
 
-Model: **single HF expert wambugu71/crop_leaf_diseases_vit (hf)** (10 labels). Images: 960 (in-dist 120, near-OOD 640, far-OOD 200).
+Model: **fine-tuned MoE (ONNX MobileNetV3 experts)** (29 labels). Images: 960 (in-dist 760, near-OOD 0, far-OOD 200).
 
-In-distribution accuracy **1.0**, macro-F1 **1.0** (n=117 not rejected). Zone 1 pipeline p50 latency 27.9 ms/image (CPU).
+In-distribution accuracy **0.8077**, macro-F1 **0.7724** (n=754 not rejected). Zone 1 pipeline p50 latency 56.7 ms/image (CPU).
 
-Prediction sets (calibrated, target 90%): coverage 1.0, mean size 1.0, singletons 1.0.
+Prediction sets (calibrated, target 90%): coverage 0.8369, mean size 3.0, singletons 0.0.
 
 ## Outcome per group (share of images)
 
 | variant | group | reject | cloud (escalate) | local (answered offline) |
 |---|---|---|---|---|
-| full_guard | in_dist | 0.025 | 0.4083 | 0.5667 |
-| full_guard | near_ood | 0.0047 | 0.8703 | 0.125 |
+| full_guard | in_dist | 0.0079 | 0.6355 | 0.3566 |
+| full_guard | near_ood | 0.0 | 0.0 | 0.0 |
 | full_guard | far_ood | 0.01 | 0.99 | 0.0 |
-| softmax_guard_only | in_dist | 0.025 | 0.35 | 0.625 |
-| softmax_guard_only | near_ood | 0.0047 | 0.5703 | 0.425 |
-| softmax_guard_only | far_ood | 0.01 | 0.97 | 0.02 |
-| no_ood_guard | in_dist | 0.025 | 0.35 | 0.625 |
-| no_ood_guard | near_ood | 0.0047 | 0.5703 | 0.425 |
-| no_ood_guard | far_ood | 0.01 | 0.97 | 0.02 |
+| softmax_guard_only | in_dist | 0.0079 | 0.6224 | 0.3697 |
+| softmax_guard_only | near_ood | 0.0 | 0.0 | 0.0 |
+| softmax_guard_only | far_ood | 0.01 | 0.865 | 0.125 |
+| no_ood_guard | in_dist | 0.0079 | 0.6224 | 0.3697 |
+| no_ood_guard | near_ood | 0.0 | 0.0 | 0.0 |
+| no_ood_guard | far_ood | 0.01 | 0.865 | 0.125 |
 
 ## OOD separability (AUROC, 0.5 = chance)
 
 | comparison | 1-top1 | 1-margin | entropy | 1-kNN sim (coverage gate) |
 |---|---|---|---|---|
-| in_dist_vs_near_ood | 0.9577 | 0.9549 | 0.9533 | 0.7812 |
-| in_dist_vs_far_ood | 0.9949 | 0.9937 | 0.993 | 1.0 |
+| in_dist_vs_near_ood | None | None | None | None |
+| in_dist_vs_far_ood | 0.8499 | 0.8417 | 0.8486 | 1.0 |
 
 ## Worst in-distribution classes
 
 | class | precision | recall | F1 | n |
 |---|---|---|---|---|
-| crop_healthy | 1.0 | 1.0 | 1.0 | 20 |
-| maize_common_rust | 1.0 | 1.0 | 1.0 | 20 |
-| maize_gray_leaf_spot | 1.0 | 1.0 | 1.0 | 20 |
-| maize_healthy | 1.0 | 1.0 | 1.0 | 17 |
-| potato_early_blight | 1.0 | 1.0 | 1.0 | 20 |
-| potato_late_blight | 1.0 | 1.0 | 1.0 | 20 |
-
-## Failure examples (OOD image answered offline)
-
-| image | group | true | predicted | top1 |
-|---|---|---|---|---|
-| 499.jpg | near_ood | crop_healthy | crop_healthy | 0.9963 |
-| 630.jpg | near_ood | crop_healthy | crop_healthy | 0.9962 |
-| 650.jpg | near_ood | crop_healthy | crop_healthy | 0.9961 |
-| 667.jpg | near_ood | crop_healthy | crop_healthy | 0.9987 |
-| 721.jpg | near_ood | crop_healthy | crop_healthy | 0.9959 |
-| 742.jpg | near_ood | crop_healthy | crop_healthy | 0.9977 |
-| 746.jpg | near_ood | crop_healthy | crop_healthy | 0.9979 |
-| 759.jpg | near_ood | crop_healthy | crop_healthy | 0.9988 |
+| cherry_powdery_mildew | 0.4167 | 0.25 | 0.3125 | 20 |
+| tomato_yellow_leaf_curl_virus | 0.625 | 0.2632 | 0.3704 | 19 |
+| tomato_septoria_leaf_spot | 0.6667 | 0.5 | 0.5714 | 20 |
+| strawberry_leaf_scorch | 0.4595 | 0.85 | 0.5965 | 20 |
+| pepper_bacterial_spot | 0.56 | 0.7 | 0.6222 | 20 |
+| peach_bacterial_spot | 0.5484 | 0.85 | 0.6667 | 20 |
+| potato_late_blight | 0.9167 | 0.55 | 0.6875 | 20 |
+| tomato_early_blight | 0.7 | 0.7 | 0.7 | 20 |
