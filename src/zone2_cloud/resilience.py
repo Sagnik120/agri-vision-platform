@@ -36,15 +36,21 @@ def is_transient(err: BaseException) -> bool:
     return any(m in msg for m in _TRANSIENT_MARKERS)
 
 
+def is_quota(err: BaseException) -> bool:
+    """A rate/quota limit (429 RESOURCE_EXHAUSTED). Retrying it only burns more of the free-tier quota."""
+    msg = f"{type(err).__name__} {err}".lower()
+    return "resource_exhausted" in msg or "429" in msg or "quota" in msg
+
+
 def retry_with_backoff(fn: Callable[[], T], attempts: int = 3, base_s: float = 0.5, max_s: float = 4.0,
-                       sleep: Callable[[float], None] = time.sleep) -> T:
+                       sleep: Callable[[float], None] = time.sleep, retry_quota: bool = True) -> T:
     last: BaseException | None = None
     for i in range(attempts):
         try:
             return fn()
         except Exception as e:  # noqa: BLE001
             last = e
-            if i == attempts - 1 or not is_transient(e):
+            if i == attempts - 1 or not is_transient(e) or (not retry_quota and is_quota(e)):
                 raise
             sleep(min(max_s, base_s * (2 ** i)) * (0.5 + random.random() / 2))  # full jitter-ish
     raise last  # pragma: no cover
