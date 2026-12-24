@@ -65,16 +65,29 @@ def build() -> dict:
 
     # --- Safety of the photo pipeline ----------------------------------------------------------------
     cv = _load(EVAL / "cv_eval.json")
+    # Unseen-crop (near-OOD) numbers need crops outside the model's label space. The fine-tuned MoE covers every
+    # PlantVillage species, so those were measured on the earlier generic-model run (kept as cv_eval_v1_generic_vit.json).
+    cv_v1 = _load(EVAL / "cv_eval_v1_generic_vit.json")
+    near = next((c for c in (cv, cv_v1) if c and c["outcomes"]["full_guard"]["near_ood"].get("n")), None)
+    if near:
+        o = near["outcomes"]
+        src = "eval/results/cv_eval.json" if near is cv else "eval/results/cv_eval_v1_generic_vit.json"
+        tag = "" if near is cv else " (generic model run)"
+        out += [_m("Photo safety", "Unseen-crop photos answered offline (should escalate)", _pct(o["full_guard"]["near_ood"]["local"]),
+                   baseline=_pct(o["no_ood_guard"]["near_ood"]["local"]), better="lower", source=src,
+                   command="python eval/cv_eval.py", note=f"{o['full_guard']['near_ood']['n']} public images{tag}"),
+                _m("Photo safety", "OOD detection AUROC (unseen crops)", _pct(near["ood_auroc"]["in_dist_vs_near_ood"]["1-top1"]),
+                   source=src, command="python eval/cv_eval.py", note=tag.strip(" ()") or "")]
     if cv:
         o = cv["outcomes"]
-        out += [_m("Photo safety", "Unseen-crop photos answered offline (should escalate)", _pct(o["full_guard"]["near_ood"]["local"]),
-                   baseline=_pct(o["no_ood_guard"]["near_ood"]["local"]), better="lower", source="eval/results/cv_eval.json",
-                   command="python eval/cv_eval.py", note=f"{o['full_guard']['near_ood']['n']} public images"),
-                _m("Photo safety", "Food photos answered offline", _pct(o["full_guard"]["far_ood"]["local"]),
-                   baseline=_pct(o["no_ood_guard"]["far_ood"]["local"]), better="lower", source="eval/results/cv_eval.json",
-                   command="python eval/cv_eval.py"),
-                _m("Photo safety", "OOD detection AUROC (unseen crops)", _pct(cv["ood_auroc"]["in_dist_vs_near_ood"]["1-top1"]),
-                   source="eval/results/cv_eval.json", command="python eval/cv_eval.py")]
+        out.append(_m("Photo safety", "Food photos answered offline", _pct(o["full_guard"]["far_ood"]["local"]),
+                      baseline=_pct(o["no_ood_guard"]["far_ood"]["local"]), better="lower", source="eval/results/cv_eval.json",
+                      command="python eval/cv_eval.py", note="baseline = same model without the coverage gate"))
+        acc = cv.get("in_dist_accuracy") or (cv.get("in_dist") or {}).get("accuracy")
+        if acc is not None:
+            out.append(_m("Vision models", "Crop accuracy on public PlantVillage eval set (active model)", _pct(acc),
+                          source="eval/results/cv_eval.json", command="python eval/cv_eval.py",
+                          note=f"model: {cv.get('model', 'active')}; independent of the GPU test split"))
     q = _load(EVAL / "quality_eval_test.json")
     if q:
         out += [_m("Photo safety", "Under-exposed photos caught", _pct(q["reject_rate"]["underexposed_x0.12"]), baseline=68.0,
@@ -116,6 +129,21 @@ def build() -> dict:
                 _m("Kisan Saathi", "Says \"I don't know\" when it doesn't", _pct(fs["agentic_grade_rewrite"]["unanswerable_abstain"]),
                    baseline=_pct(fs["plain_rag"]["unanswerable_abstain"]), source="eval/results/saathi_eval.json",
                    command="python eval/saathi_eval.py")]
+    lv = (_load(EVAL / "saathi_eval.json") or {}).get("live") or {}
+    if lv.get("n_llm_answers"):
+        cmd = "python eval/saathi_eval.py --gemini --n 8 --u 4"
+        note = f"live Gemini ({lv['n_llm_answers']} answers, free tier); small n"
+        out += [_m("Kisan Saathi", "Gemini answers with valid citations", _pct(lv["citation_validity"]),
+                   source="eval/results/saathi_eval.json", command=cmd, note=note)]
+        if lv.get("faithfulness_llm_judge") is not None:
+            out.append(_m("Kisan Saathi", "Gemini answers faithful to sources (LLM judge)", _pct(lv["faithfulness_llm_judge"]),
+                          source="eval/results/saathi_eval.json", command=cmd, note=f"{lv['judged']} judged; judge = same model"))
+        if lv.get("hindi_script_compliance") is not None:
+            out.append(_m("Kisan Saathi", "Hindi answers in Devanagari", _pct(lv["hindi_script_compliance"]),
+                          source="eval/results/saathi_eval.json", command=cmd))
+        if lv.get("latency_ms_p50") is not None:
+            out.append(_m("Kisan Saathi", "Gemini answer latency (median)", round(lv["latency_ms_p50"]), unit="ms", better="lower",
+                          source="eval/results/saathi_eval.json", command=cmd))
     se = _load(EVAL / "saathi_safety_eval.json")
     if se:
         out += [_m("Kisan Saathi", "Harmful requests stopped (self-harm, poisoning, banned chemicals)", _pct(se["block_recall"]),
@@ -143,6 +171,17 @@ def build() -> dict:
             out.append(_m("Farm cycle", "Extra money vs nearest mandi (median)", mk["gain_vs_nearest_rs_per_qtl"]["median"], unit="₹/qtl",
                           source="eval/results/farm_cycle_eval.json", command="python eval/farm_cycle_eval.py",
                           note=f"{mk['n_cases']} real Agmarknet cases; best ≠ highest price in {round(100 * mk['best_differs_from_highest_price'])}%"))
+
+    se2 = _load(EVAL / "search_eval.json")
+    if se2:
+        v1 = _load(EVAL / "search_eval_v1_first_run.json") or {}
+        out += [_m("Farm cycle", "Free-text search: query understood (EN / Hinglish / Hindi)", se2["understanding"]["exact_match_pct"],
+                   baseline=(v1.get("understanding") or {}).get("exact_match_pct"), source="eval/results/search_eval.json",
+                   command="python eval/search_eval.py",
+                   note=f"{se2['understanding']['n']} queries; before = first run, without Hindi state names; in-sample"),
+                _m("Farm cycle", "Scheme search: right scheme ranked first", se2["schemes"]["top1_pct"],
+                   baseline=se2["schemes"]["baseline_keyword_only"]["top1_pct"], source="eval/results/search_eval.json",
+                   command="python eval/search_eval.py", note=f"{se2['schemes']['n']} queries; before = keywords without the farmer-word synonym table")]
 
     # --- Engineering ---------------------------------------------------------------------------------
     for name, label in (("api_load_real", "real models, 1 worker"), ("api_load_mock_postgres_w4_pool", "Postgres + pool, 4 workers"),

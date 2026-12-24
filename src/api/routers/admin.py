@@ -529,3 +529,83 @@ def assistant_analytics(days: int = Query(30, ge=1, le=365), _: str = Depends(cu
         "adoption": {"farmers": farms, "profiles_with_place": profiles, "active_plans": {c: k for c, k in plans},
                      "animals": {sp: k for sp, k in animals}},
     }
+
+
+# ---------------------------------------------------------------------------
+# Farm activity (Plan / Grow / Sell / Livestock adoption) + live data-source health
+# ---------------------------------------------------------------------------
+
+def _data_sources(probe: bool) -> list[dict]:
+    """Status of every external data source. probe=True runs one cheap request per free source (never Gemini)."""
+    from src.farm_cycle import market, weather
+    from src.zone2_cloud.gemini import text_llm
+    out = []
+    key_type = "own key" if market.api_key() else "public sample key (10 rows/request)" if market.sample_key() else "none"
+    row = {"name": "Mandi prices", "provider": "data.gov.in · Agmarknet", "config": key_type, "status": "unknown", "detail": None}
+    if probe:
+        t0 = time.perf_counter()
+        rows, meta = market.fetch_prices("wheat", None)
+        row.update(status="ok" if meta.get("source") in ("live", "cache") else "degraded" if rows else "down",
+                   detail=f"{meta.get('source')} · {len(rows)} wheat reports" + (f" of {meta['total_available']}" if meta.get("total_available") else ""),
+                   ms=round((time.perf_counter() - t0) * 1000))
+    out.append(row)
+    row = {"name": "Weather", "provider": "Open-Meteo (free, no key)",
+           "config": "photo-advice weather on" if os.environ.get("WEATHER_ENABLED", "false").lower() == "true" else "dashboard + Saathi only",
+           "status": "unknown", "detail": None}
+    if probe:
+        t0 = time.perf_counter()
+        w = weather.forecast("Agra, Uttar Pradesh")
+        row.update(status="ok" if w.get("available") else "down", detail=f"{w.get('data_source')} · {len(w.get('days') or [])} days",
+                   ms=round((time.perf_counter() - t0) * 1000))
+    out.append(row)
+    b = text_llm.BUDGET.status()
+    out.append({"name": "Gemini (Saathi understanding, answers, web search)", "provider": f"Google AI Studio · {text_llm.chat_model()}",
+                "config": "key set" if text_llm.gemini_ready() else "off — offline rules + knowledge base",
+                "status": "ok" if text_llm.gemini_ready() else "off",
+                "detail": f"{b['used_today']}/{b['rpd']} requests today · {b['search_today']}/{b['search_rpd']} searches · cap {b['rpm']}/min"
+                          + (f" · web search paused: {text_llm.search_status()['reason']}" if text_llm.search_status()["reason"] else ""),
+                "ms": None})
+    out.append({"name": "Database", "provider": "PostgreSQL" if engine.backend() == "postgres" else "SQLite file",
+                "config": "pooled" if engine.backend() == "postgres" and os.environ.get("DB_POOL", "true") == "true" else "-",
+                "status": "ok", "detail": None, "ms": None})
+    return out
+
+
+@router.get("/farm-activity")
+def farm_activity(probe: bool = Query(False), _: str = Depends(current_admin)) -> dict:
+    import json as _json
+
+    from src.farm_cycle import catalog
+    with engine.connect() as conn:
+        farms = conn.execute("SELECT farm_id FROM farm").fetchall()
+        prof = conn.execute("SELECT district, acres, irrigation, crops_json, animals_json FROM farm_profile").fetchall()
+        plans = conn.execute("SELECT crop, status, area_acres FROM crop_plans").fetchall()
+        animals = conn.execute("SELECT species FROM livestock").fetchall()
+        events = conn.execute("SELECT COUNT(*) FROM animal_events").fetchone()[0]
+        tasks_done = conn.execute("SELECT COUNT(*) FROM plan_task_done").fetchone()[0]
+    names = {k: c["name"] for k, c in catalog.crops().items()}
+    grown, irrigation = Counter(), Counter()
+    complete, acres = 0, []
+    for d, a, irr, crops_json, _animals in prof:
+        crops = _json.loads(crops_json or "[]")
+        grown.update(names.get(c, c) for c in crops)
+        if irr:
+            irrigation[irr] += 1
+        if a:
+            acres.append(float(a))
+        if d and crops:
+            complete += 1
+    tracked = Counter(names.get(p[0], p[0]) for p in plans)
+    return {
+        "farmers": len(farms), "profiles": len(prof), "profiles_complete": complete,
+        "avg_acres": round(sum(acres) / len(acres), 1) if acres else None,
+        "irrigation": [{"label": k, "count": v} for k, v in irrigation.most_common()],
+        "crops_grown": [{"label": k, "count": v} for k, v in grown.most_common(10)],
+        "plans": {"total": len(plans), "active": sum(1 for p in plans if p[1] == "active"),
+                  "harvested": sum(1 for p in plans if p[1] == "harvested"), "tasks_done": tasks_done,
+                  "acres": round(sum(float(p[2] or 0) for p in plans), 1)},
+        "crops_tracked": [{"label": k, "count": v} for k, v in tracked.most_common(10)],
+        "animals": {"total": len(animals), "care_events": events,
+                    "by_species": [{"label": k, "count": v} for k, v in Counter(a[0] for a in animals).most_common()]},
+        "data_sources": _data_sources(probe),
+    }

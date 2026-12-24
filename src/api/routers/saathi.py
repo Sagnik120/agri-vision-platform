@@ -47,7 +47,7 @@ def session(session_id: str, farm_id: str = Depends(current_farm_id)) -> dict:
 def saathi_status() -> dict:
     import os
     return {"gemini": text_llm.gemini_ready(), "local_llm": bool(os.environ.get("LOCAL_LLM_URL")),
-            "budget": text_llm.BUDGET.status(), "model": text_llm.chat_model()}
+            "budget": text_llm.BUDGET.status(), "model": text_llm.chat_model(), "web_search": text_llm.search_status()}
 
 
 _ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}

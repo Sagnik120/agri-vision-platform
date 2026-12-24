@@ -17,6 +17,7 @@ from src.farm_cycle import (
     market,
     planner,
     schemes,
+    search,
     tracker,
     weather,
 )
@@ -29,6 +30,15 @@ Irrigation = Literal["rainfed", "limited", "assured"]
 
 def _region(farm_id: str) -> str | None:
     return (repository.get_profile(farm_id) or {}).get("region")
+
+
+def _place(farm_id: str) -> str | None:
+    """Most precise location we know: "District, State" when the farm profile has a district."""
+    prof = repository.get_profile(farm_id) or {}
+    district, region = (prof.get("details") or {}).get("district"), prof.get("region")
+    if district and region and district.lower() not in region.lower():
+        return f"{district}, {region}"
+    return region or district
 
 
 @router.get("/catalog")
@@ -74,6 +84,32 @@ async def recommend(body: PlanQuery, farm_id: str = Depends(current_farm_id)) ->
     return planner.recommend(body.state, body.season, body.irrigation, body.acres, temp, body.has_storage)
 
 
+class PlanSearch(PlanQuery):
+    q: str = Field("", max_length=200)
+
+
+@router.post("/plan/search")
+async def plan_search(body: PlanSearch, farm_id: str = Depends(current_farm_id)) -> dict:
+    """Free-text crop search ("kam paani wali fasal 2 acre") or, with an empty q, suggestions from the profile."""
+    import time
+    if body.state and body.state not in catalog.INDIAN_STATES:
+        raise HTTPException(422, "Unknown state")
+    place = _place(farm_id)
+    temp, wmeta = None, None
+    if body.use_weather and place:
+        t0 = time.perf_counter()
+        w = await run_in_threadpool(weather.forecast, place)
+        wmeta = {"place": place, "source": w.get("data_source"), "ms": round((time.perf_counter() - t0) * 1000, 1)}
+        if w["available"]:
+            temp = round(sum((d["tmax"] + d["tmin"]) / 2 for d in w["days"]) / len(w["days"]), 1)
+    base = body.model_dump(exclude={"q", "use_weather"})
+    out = await run_in_threadpool(search.plan, body.q, base, temp, wmeta)
+    current = catalog.season_for_month(date.today().month)
+    if out["season"] != current:  # forecast temperature only describes the current season
+        out["mean_temp_c"] = None
+    return out
+
+
 class SchemeProfile(BaseModel):
     owns_land: bool | None = None
     land_acres: float | None = Field(None, ge=0, le=10000)
@@ -88,6 +124,16 @@ class SchemeProfile(BaseModel):
 @router.post("/schemes/match")
 def match_schemes(body: SchemeProfile, _: str = Depends(current_farm_id)) -> dict:
     return schemes.match(body.model_dump())
+
+
+class SchemeSearch(SchemeProfile):
+    q: str = Field("", max_length=200)
+
+
+@router.post("/schemes/search")
+async def search_schemes(body: SchemeSearch, _: str = Depends(current_farm_id)) -> dict:
+    """Free-text scheme search ("loan for tractor", "pashu bima") ranked by relevance, then by eligibility."""
+    return await run_in_threadpool(search.schemes_search, body.q, body.model_dump(exclude={"q"}))
 
 
 # ---- Grow: season tracker ------------------------------------------------------------------------
@@ -146,8 +192,29 @@ async def market_prices(crop: str = Query(..., max_length=30), state: str | None
         raise HTTPException(422, "No mandi data for this crop")
     if state and state not in catalog.INDIAN_STATES:
         raise HTTPException(422, "Unknown state")
-    return await run_in_threadpool(market.best_markets, crop, state, _region(farm_id), quantity_qtl,
+    return await run_in_threadpool(market.best_markets, crop, state, _place(farm_id), quantity_qtl,
                                    transport_rs_per_qtl_km, market_charges_pct)
+
+
+@router.get("/market/search")
+async def market_search(q: str = Query(..., min_length=1, max_length=200), state: str | None = Query(None, max_length=60),
+                        quantity_qtl: float = Query(10, gt=0, le=10000),
+                        transport_rs_per_qtl_km: float = Query(market.DEFAULT_TRANSPORT_RS_PER_QTL_KM, ge=0, le=50),
+                        farm_id: str = Depends(current_farm_id)) -> dict:
+    """Free text ("onion price in Nashik 40 quintal") -> crop / state / quantity -> the same ranked mandi search."""
+    import time
+    t0 = time.perf_counter()
+    u = await run_in_threadpool(search.market_query, q)
+    understand_ms = round((time.perf_counter() - t0) * 1000, 1)
+    if not u["crop"]:
+        raise HTTPException(422, "Which crop? Try: wheat, onion, potato, tomato, mustard, cotton, soybean, paddy…")
+    st = u["state"] or (state if state in catalog.INDIAN_STATES else None)
+    out = await run_in_threadpool(market.best_markets, u["crop"], st, _place(farm_id), u["quantity_qtl"] or quantity_qtl,
+                                  transport_rs_per_qtl_km)
+    out["trace"] = [{"step": "understand", "label": "Understood your question", "detail": u["detail"],
+                     "method": u["understood_by"], "ms": understand_ms}, *out["trace"]]
+    out["query"] = q
+    return out
 
 
 # ---- Livestock care ------------------------------------------------------------------------------
