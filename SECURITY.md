@@ -61,3 +61,11 @@ Please open a private security advisory on the repository instead of a public is
   - Citations not among the retrieved ids are dropped; doses are redacted.
 - **SSRF:** external calls go only to fixed hosts (Open-Meteo, api.data.gov.in, Gemini), with user input passed as URL-encoded query parameters.
 - **Secrets:** `DATA_GOV_IN_API_KEY`, `GEMINI_API_KEY` and `DATABASE_URL` come only from the environment. `engine.describe()` masks credentials in logs.
+
+## v3 additions (safety layer, demo accounts, admin review)
+
+- **Saathi safety layer** (`src/saathi/safety.py`): regex categories for self_harm (high), harm_others (high), banned_chemical (medium) and animal_cruelty (medium), in EN/HI/Hinglish, with an info-only allow-list ("which pesticide is banned?", "alternative to endosulfan") and parasite exclusions ("cattle ticks"). Results: 100% harmful stopped, 0% benign false blocks (`eval/saathi_safety_eval.py`; the v1 baseline of 90% / 5% is kept).
+- **Safety events** are stored in `safety_events` with an excerpt, no phone number and a truncated farm id. Notifiable diseases found in photo checks are logged too. Admin → Safety alerts has a review queue; a banner stays up while any high-severity event from the last 7 days is unreviewed.
+- **Demo accounts** (`AGRIVISION_DEMO_LOGIN`): fictional personas with fixed data. The production guard (`AGRIVISION_ENV=production`) **refuses to start** while demo login is on.
+- **Photo uploads in chat:** byte-level type validation, per-farm diagnosis limits, 15-minute expiry for held (mismatched) photos, and a 300-character note cap.
+- **E2E tests** run against an isolated API (throwaway SQLite DB, Gemini disabled), so a test run can never spend API quota.

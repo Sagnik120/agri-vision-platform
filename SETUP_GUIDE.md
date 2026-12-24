@@ -21,6 +21,20 @@ budget guard. The data.gov.in and Open-Meteo APIs and Postgres (local or Neon's 
 
 ---
 
+## 0. Things only you can do (in a web browser)
+
+Everything else in this guide is a command you can copy. These steps need you, signed in, on a website. All of them are **free**; none needs a credit card.
+
+| # | Where | What to do | Needed for | Required? |
+|---|---|---|---|---|
+| 1 | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | Sign in → **Create API key** → paste it into `.env` as `GEMINI_API_KEY=`. Keep the project on the **free tier** (don't enable billing). | Kisan Saathi web answers, smarter understanding, Gemini evals | Optional. Without it Saathi still works offline from the built-in knowledge base |
+| 2 | [data.gov.in](https://data.gov.in) → *Sign up* → *My Account* → **Generate API key** | Paste as `DATA_GOV_IN_API_KEY=` | **Live** mandi prices (otherwise a saved snapshot is shown, labelled "not live") | Optional |
+| 3 | [neon.tech](https://neon.tech) (or any Postgres) | Create a free project → copy the connection string → `DATABASE_URL=postgresql://...?sslmode=require` | Hosted Postgres | Optional. SQLite is the default |
+| 4 | Chrome or Edge → site settings for `localhost` | Allow the **microphone** the first time Kisan Saathi asks | Talk mode | Only to use voice |
+| 5 | GitHub → repo → *Settings → Secrets and variables → Actions* | Add `GEMINI_API_KEY` only if you want CI to run Gemini evals (the default CI needs no secrets) | CI | Optional |
+
+> **Gemini free-tier safety.** The app's budget guard defaults to **8 requests/min, 150/day, 40 searches/day** (`GEMINI_BUDGET_RPM/RPD`, `GEMINI_SEARCH_RPD`), below the free limit of 15/min. All tests, E2E and offline evals run with Gemini **off**. Never run two Gemini evals at the same time.
+
 ## 1. Install the tools
 
 | Tool | Check it's installed | Install |
@@ -226,6 +240,19 @@ Then try every feature:
 7. **Livestock:** add a cow or goat to get vaccination and deworming reminders. Tap **Done today** to record one.
 8. **New check:** upload a leaf photo, then a food photo. The food photo is refused.
 
+### 8b. Demo accounts and the new features (no sign-up)
+
+Demo login is on by default in development (`AGRIVISION_DEMO_LOGIN=true`; the production guard refuses to start with it on).
+
+1. Open `http://localhost:3000/login`. Under the normal phone + PIN form, under **"Just exploring? Try a demo farmer"**, tap **Ramesh Kumar** (Agra, English) or **Sunita Devi** (Nashik, Hindi). The **Admin** tab shows the demo admin instead.
+2. **Dashboard → "Today on your farm":** this week's tasks, prices for your own crops, animal care due, crop ideas and likely schemes, all shown before you ask.
+3. **Kisan Saathi:** pick **Talk** (it speaks and listens) or **Type** (chat). It introduces itself, asks the language, gives a skippable tour, then answers anything. Try:
+   - "wheat price" → "will it rain?" → "repeat that" → "I didn't understand"
+   - "I want to check my cow", then send a **leaf** photo. It stops and asks.
+   - an unsafe request. It is refused, and the event appears under Admin → Safety alerts.
+4. **Menu:** Check a crop · Check an animal · Plan a crop · Govt schemes · My crops · Sell at mandi · My animals. Plan, Schemes and Sell are prefilled from **Settings → My farm**, and Sell takes `?crop=potato`.
+5. **Admin** (login → Admin tab → *Admin portal (demo)*): **AI metrics** (every number with source + command), **Safety alerts** (review queue, banner while high-severity items are open), **Saathi analytics** (topics, answer sources, Gemini budget).
+
 ## 9. Tests, evals and benchmarks
 
 ```bash
@@ -238,6 +265,23 @@ make eval                                       # everything, including CV/OOD/q
 make bench                                      # ONNX, model reuse, API load
 DATABASE_URL=postgresql://... make bench-db     # SQLite vs Postgres (pool off / on), 4 workers
 .venv/bin/python bench/features_bench.py        # new feature latencies + cache effect
+.venv/bin/python eval/saathi_safety_eval.py     # safety layer: harmful stopped vs benign false blocks (offline)
+.venv/bin/python eval/saathi_dialogue_eval.py   # multi-turn dialogue, dialogue layer on vs off (offline)
+.venv/bin/python eval/summarize_metrics.py      # refresh eval/results/metrics_summary.* (feeds Admin → AI metrics)
+```
+
+**Browser end-to-end tests (Playwright).** These need an isolated stack with Gemini off and mock vision:
+
+```bash
+# terminal 1: test API on :8100 with a throwaway DB
+GEMINI_API_KEY= GEMINI_ENABLED=false AGRIVISION_EXPERT_MODE=mock AGRIVISION_DEMO_LOGIN=true \
+  AGRIVISION_DB_PATH=/tmp/agri-e2e.db AGRIVISION_CORS_ORIGINS=http://localhost:3100 \
+  .venv/bin/python -m uvicorn src.api.main:app --port 8100
+# terminal 2: production build pointed at it
+cd frontend && NEXT_PUBLIC_API_URL=http://localhost:8100 pnpm build && pnpm next start -p 3100
+# terminal 3
+cd frontend && npx playwright install chromium   # first time only
+pnpm e2e                                         # 11 flows, desktop + Pixel 7
 ```
 
 ### Run the Gemini evals (free tier)
