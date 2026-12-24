@@ -267,3 +267,37 @@ Without the pool, Postgres was 2.5× slower than SQLite because every request pa
 | Open-Meteo down | Stale cache if present, otherwise the advisories section is hidden; plan and tracker still work |
 | Mandi can't be geocoded | Shown without distance, ranked after the ones with a known distance |
 | Postgres unreachable at start | Startup fails loudly (no silent fallback to a different DB); unset `DATABASE_URL` to use SQLite |
+
+## Kisan Saathi v3: one assistant, dialogue, safety, photo-in-chat
+
+**Pipeline (server):** sanitize → **safety check** (logged to `safety_events`) → **dialogue meta** (repeat / clarify / help / thanks / bye / language switch) → yes/no confirmation → pending slot fill (crop or place) → rule intents → follow-up reuse → photo-check intent → crop carried from history → **Gemini NLU only when the rules give `off_topic` and the text is not obviously non-farm** (budget-guarded) → tools with the farm profile (Hindi templates) → knowledge via agentic RAG → output guardrails → `chat_state` saved. `SAATHI_DIALOGUE=off` restores the v2 single-turn baseline, which is the ablation behind the 64.3% → 100% dialogue eval.
+
+**Why rules before the LLM.** Rules are about 40 µs, deterministic, free, and right on 99% of in-sample intents. Gemini only handles what rules can't place, so the free tier lasts and offline mode degrades gracefully. *Rejected:* LLM-first routing, which costs a request per message, adds 1–3 s of latency and fails offline.
+
+**Photo mismatch.** `task_router.detect_domain` (CLIP, or filenames in mock mode) runs *before* any diagnosis. If the farmer said "cow" but the photo is a leaf, the photo is held for 15 minutes in `var/saathi_pending` and the farmer chooses *check as crop* or *cancel*. Nothing wrong is saved to history.
+
+**Talk vs Type (client).** These are two explicit modes instead of the old implicit "a spoken question gets a spoken answer", which left farmers unsure whether the app would talk.
+- **Talk** speaks each reply in sentence-sized chunks. One long TTS request used to hit the 15 s timeout and then fall back to a device voice, which on many desktops has no Hindi, so the reply was silent.
+- After speaking, Talk listens. On silence it re-asks out loud; after two misses it waits for a tap. While it speaks there is a *Skip* button.
+- The opening (introduce → ask language → one-line tour) is scripted on the client, so it works offline and costs no LLM call.
+- **Type** never auto-plays; every reply has a 🔊 button.
+
+**Failure modes (added rows)**
+
+| Situation | What the farmer gets |
+|---|---|
+| Says "cow", sends a leaf | "This looks like a leaf, not an animal": choose check as crop / cancel |
+| Mic blocked or unsupported browser | A notice to allow the mic or switch to Type; the conversation continues by text |
+| Silence in Talk mode | A spoken re-ask, then "I'll wait, tap the mic" (no endless loop) |
+| Device has no voice for the language | Text-only notice; the reply is still on screen |
+| Unclear language answer | Asks again: "Please say Hindi or English" |
+| Self-harm / harm to others / banned chemical / animal cruelty | Refusal plus helplines (Tele-MANAS 14416, KCC, 112); event in Admin → Safety |
+
+**Proactive home screen.** `GET /today` gathers only fast, local data (plans, reminders, crop ideas, scheme hints) so the dashboard renders without network calls. Prices for "my crops" load separately per crop, so one slow mandi lookup never blocks the page.
+
+**Farmer UX decisions.**
+- Navigation follows the season: Health check → Plan → Schemes → Grow → Sell → Animals → Records.
+- Schemes became their own page, because farmers didn't expect them under "Plan".
+- Health check is split into *crop* and *animal* entries.
+- System and AI status were removed from farmer screens; they live in the admin portal.
+- Plan, Schemes and Sell prefill from the farm profile and query on change, with no submit button.
