@@ -132,6 +132,7 @@ def generate_content(client, contents, config=None):
             response = retry_with_backoff(
                 lambda m=model: client.models.generate_content(model=m, contents=contents, config=config),
                 attempts=int(os.environ.get("GEMINI_RETRIES", "2")),
+                retry_quota=False,  # never re-send on 429: that only uses up more free-tier quota
             )
         except Exception as e:  # noqa: BLE001
             if not _is_model_missing(e):
@@ -157,6 +158,11 @@ def call_gemini(payload: dict) -> dict:
         if not api_key:
             raise ValueError("GEMINI_API_KEY must be set when GEMINI_ENABLED=true")
         # Bounded latency: without a timeout a stalled uplink hangs the farmer's request indefinitely.
+        # Photo advisories share the free-tier budget with Saathi's text calls (8/min, 150/day by default).
+        from src.zone2_cloud.gemini import text_llm
+        if not text_llm.BUDGET.take("vision"):
+            print("Gemini budget reached: photo advisory uses the offline answer.")
+            return _offline_advisory("Cloud advisory paused (free-tier budget reached).")
         timeout_ms = int(float(os.environ.get("GEMINI_TIMEOUT_S", "25")) * 1000)
         client = genai.Client(api_key=api_key, http_options=genai.types.HttpOptions(timeout=timeout_ms))
     else:
@@ -199,12 +205,16 @@ def call_gemini(payload: dict) -> dict:
     except Exception as e:
         print(f"Error calling Gemini: {type(e).__name__}")  # never echo the error body: it can contain the request
         # Safe fallback in case of malformed JSON or API failure
-        return {
+        return _offline_advisory("Cloud service unavailable or malformed response.")
+
+
+def _offline_advisory(warning: str) -> dict:
+    return {
             "diagnosis": {"condition": "unknown", "certainty": "insufficient_evidence"},
             "advisory": {
                 "summary": "Error generating advisory.", 
                 "actions": ["Consult an expert locally."], 
-                "warning": "Cloud service unavailable or malformed response."
+                "warning": warning
             },
             "expert_consultation_recommended": True,
             "cited_knowledge": []
