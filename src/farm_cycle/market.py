@@ -40,8 +40,49 @@ COMMODITY = {
 }
 
 
+# data.gov.in publishes this sample key in its own API docs for trying the API: it returns at most 10 rows per
+# request, so we page through a few offsets in parallel. Your own free key (DATA_GOV_IN_API_KEY) lifts the cap.
+PUBLIC_SAMPLE_KEY = "579b464db66ec23bdd000001cdd3946e44ce4aad7209ff7b23ac571b"
+SAMPLE_PAGES = 5
+
+
 def api_key() -> str:
     return os.environ.get("DATA_GOV_IN_API_KEY", "").strip()
+
+
+def sample_key() -> str | None:
+    """The public sample key, unless turned off (DATA_GOV_IN_PUBLIC_SAMPLE=false; tests do this to stay offline)."""
+    if os.environ.get("DATA_GOV_IN_PUBLIC_SAMPLE", "true").strip().lower() in ("0", "false", "no", "off"):
+        return None
+    return os.environ.get("DATA_GOV_IN_SAMPLE_KEY", PUBLIC_SAMPLE_KEY).strip() or None
+
+
+def _fetch_live(commodity: str, state: str | None, key: str, limit: int, pages: int) -> tuple[list[dict], dict]:
+    base = {"api-key": key, "format": "json", "limit": limit, "filters[commodity]": commodity}
+    if state:
+        base["filters[state.keyword]"] = state
+    with ThreadPoolExecutor(max_workers=pages) as ex:
+        results = list(ex.map(lambda i: get_json(RESOURCE_URL, {**base, "offset": i * limit}, ttl_s=6 * 3600, timeout_s=15),
+                              range(pages)))
+    records, total, src, age = [], None, "unavailable", None
+    for data, m in results:
+        recs = (data or {}).get("records") or []
+        records += recs
+        if recs:
+            src = "live" if m["source"] == "live" or src == "live" else m["source"]
+            age = m["age_s"] if age is None else min(age, m["age_s"] or 0)
+            total = (data or {}).get("total", total)
+    if state:  # never show another state's mandis, even if the API ignored the filter
+        records = [r for r in records if (r.get("state") or "").strip().lower() == state.lower()]
+    seen, uniq = set(), []
+    for r in records:  # pages can overlap when the dataset updates between requests
+        k = (r.get("market"), r.get("variety"), r.get("arrival_date"), r.get("modal_price"))
+        if k not in seen:
+            seen.add(k)
+            uniq.append(r)
+    if not uniq:
+        src = "unavailable"
+    return uniq, {"source": src, "age_s": age, "total_available": total if uniq else None, "requests": pages}
 
 
 def haversine_km(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -65,15 +106,15 @@ def fetch_prices(crop: str, state: str | None, limit: int = 100) -> tuple[list[d
     meta = {"source": "unavailable", "commodity": commodity}
     records: list[dict] = []
     if api_key():
-        params = {"api-key": api_key(), "format": "json", "limit": limit, "filters[commodity]": commodity}
-        if state:
-            params["filters[state.keyword]"] = state
-        data, m = get_json(RESOURCE_URL, params, ttl_s=6 * 3600, timeout_s=15)
-        records = (data or {}).get("records") or []
-        meta.update(source=m["source"], age_s=m["age_s"], provider="data.gov.in (Agmarknet)")
+        records, m = _fetch_live(commodity, state, api_key(), limit, 1)
+        meta.update(m, provider="data.gov.in (Agmarknet)", key_type="own")
+    elif sample_key():
+        records, m = _fetch_live(commodity, state, sample_key(), 10, SAMPLE_PAGES)
+        meta.update(m, provider="data.gov.in (Agmarknet) — public sample key", key_type="public_sample")
     if not records:
         records = _snapshot(commodity, state)
         if records:
+            meta.pop("total_available", None)
             meta.update(source="snapshot", provider="data.gov.in (Agmarknet) — saved snapshot, not live",
                         snapshot_date=json.loads(SNAPSHOT.read_text())["fetched"])
     out = []
@@ -94,9 +135,13 @@ def fetch_prices(crop: str, state: str | None, limit: int = 100) -> tuple[list[d
 def best_markets(crop: str, state: str | None, farm_location: str | None, quantity_qtl: float = 10.0,
                  transport_rs_per_qtl_km: float = DEFAULT_TRANSPORT_RS_PER_QTL_KM,
                  market_charges_pct: float = DEFAULT_MARKET_CHARGES_PCT) -> dict:
+    import time
+    t0 = time.perf_counter()
     rows, meta = fetch_prices(crop, state)
+    t_fetch = round((time.perf_counter() - t0) * 1000, 1)
     c = catalog.crops().get(crop, {})
     msp = c.get("price_qtl") if c.get("price_basis", "").startswith(("MSP", "FRP")) else None
+    t0 = time.perf_counter()
     origin = geocode(farm_location) if farm_location else None
     # De-duplicate per market (keep the best modal across varieties/grades)
     by_market: dict[str, dict] = {}
@@ -118,6 +163,7 @@ def best_markets(crop: str, state: str | None, farm_location: str | None, quanti
         for m, loc in zip(markets, locs):
             if loc:
                 m["distance_km"] = round(haversine_km((origin["lat"], origin["lon"]), (loc["lat"], loc["lon"])) * ROAD_FACTOR)
+    t_geo = round((time.perf_counter() - t0) * 1000, 1)
     for m in markets:
         transport = (m["distance_km"] or 0) * transport_rs_per_qtl_km
         charges = m["modal_price"] * market_charges_pct / 100
@@ -136,7 +182,25 @@ def best_markets(crop: str, state: str | None, farm_location: str | None, quanti
             insight = (f"Selling {quantity_qtl:g} qtl at {best['market']} instead of the nearest mandi "
                        f"({nearest['market']}) earns about ₹{gain:,.0f} more after transport.")
     prices = [m["modal_price"] for m in markets]
+    src = meta.get("source")
+    located = sum(1 for m in markets if m["distance_km"] is not None)
+    trace = [
+        {"step": "fetch", "label": ("Fetched today's prices from data.gov.in (Agmarknet)" if src in ("live", "cache", "stale_cache")
+                                    else "Used the saved Agmarknet snapshot" if src == "snapshot" else "Price service unavailable"),
+         "detail": f"{len(rows)} price reports" + (f" of {meta['total_available']} for {meta['commodity']}"
+                                                   if meta.get("total_available") else "") + (f" in {state}" if state else " across India")
+                   + (f" · {meta['requests']} API requests" if meta.get("requests") else ""),
+         "source": src, "ms": t_fetch},
+        {"step": "dedupe", "label": f"Grouped into {len(markets)} mandis", "detail": "best grade per mandi", "ms": 0.0},
+        {"step": "distance", "label": "Measured road distance from your farm" if origin else "Distance skipped",
+         "detail": f"{located} of {min(len(markets), MAX_GEOCODED_MARKETS)} mandis located (OpenStreetMap / Open-Meteo geocoding)"
+                   if origin else "add your district in Settings → My farm to rank by distance", "ms": t_geo},
+        {"step": "rank", "label": "Ranked by money in your hand",
+         "detail": f"price − transport (₹{transport_rs_per_qtl_km:g}/qtl/km × road factor {ROAD_FACTOR}) − {market_charges_pct:g}% charges",
+         "ms": 0.0},
+    ]
     return {
+        "trace": trace,
         "crop": crop, "commodity": meta["commodity"], "state": state, "quantity_qtl": quantity_qtl,
         "origin": origin, "msp": msp, "msp_basis": c.get("price_basis") if msp else None,
         "markets": ranked[:20], "best": best, "nearest": nearest, "insight": insight,

@@ -37,6 +37,8 @@ def get_json(url: str, params: dict, ttl_s: float, timeout_s: float = 8.0, cache
         req = urllib.request.Request(f"{url}?{urllib.parse.urlencode(params, doseq=True)}", headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=timeout_s) as r:
             data = json.loads(r.read().decode("utf-8"))
+        if isinstance(data, dict) and data.get("error"):  # e.g. {"error": "Rate limit exceeded"}: a failure, never cache it
+            raise RuntimeError(str(data["error"])[:80])
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"t": now, "data": data}))
         return data, {"source": "live", "age_s": 0}
