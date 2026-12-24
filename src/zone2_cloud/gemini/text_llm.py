@@ -120,20 +120,32 @@ def _client():
         return _CLIENT["c"]
 
 
+_TEXT_PAUSE = {"until": 0.0}
+TEXT_QUOTA_COOLDOWN_S = 120
+
+
 def _call(fn):
-    """One attempt through the shared cloud circuit breaker; never raises to callers."""
-    from src.zone2_cloud.resilience import CLOUD_BREAKER, CircuitOpenError
+    """One attempt through the shared cloud circuit breaker; never raises to callers.
+
+    A 429 / quota answer pauses Gemini text calls for TEXT_QUOTA_COOLDOWN_S: no request is re-sent into a limit."""
+    from src.zone2_cloud.resilience import CLOUD_BREAKER, CircuitOpenError, is_quota
     try:
         return CLOUD_BREAKER.call(fn)
     except CircuitOpenError:
         return None
     except Exception as e:  # noqa: BLE001 - offline fallback is the contract
+        if is_quota(e):
+            _TEXT_PAUSE["until"] = time.time() + TEXT_QUOTA_COOLDOWN_S
         log.warning("Gemini call failed: %s: %s", type(e).__name__, str(e)[:160])
         return None
 
 
+def text_paused_for() -> int:
+    return max(0, int(_TEXT_PAUSE["until"] - time.time()))
+
+
 def generate_text(prompt: str, temperature: float = 0.3, max_tokens: int = 700) -> str | None:
-    if not gemini_ready() or not BUDGET.take("text"):
+    if not gemini_ready() or text_paused_for() or not BUDGET.take("text"):
         return None
 
     def run():
