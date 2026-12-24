@@ -49,12 +49,13 @@ function ScanningPhoto({ file }: { file: File }) {
   );
 }
 
-export function DiagnoseView() {
-  const { t, text } = useI18n();
+export function DiagnoseView({ initialDomain }: { initialDomain?: "crop" | "livestock" }) {
+  const { t, text, lang } = useI18n();
+  const start0: DetailsValue = initialDomain ? { ...DEFAULT_DETAILS, domain: initialDomain } : DEFAULT_DETAILS;
   const meta = useMeta();
   const { state, start, reset } = useDiagnosisRun();
   const [file, setFile] = useState<File | null>(null);
-  const [details, setDetails] = useState<DetailsValue>(DEFAULT_DETAILS);
+  const [details, setDetails] = useState<DetailsValue>(start0);
   const [revealedId, setRevealedId] = useState<number | null>(null);
   const resultId = state.phase === "result" ? state.result?.id : undefined;
   const showResult = resultId !== undefined && revealedId === resultId;
@@ -81,7 +82,7 @@ export function DiagnoseView() {
   const again = () => {
     reset();
     setFile(null);
-    setDetails(DEFAULT_DETAILS);
+    setDetails(start0);
   };
 
   const view =
@@ -94,8 +95,13 @@ export function DiagnoseView() {
     <div>
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-medium sm:text-5xl">{t("diag.title")}</h1>
-          <p className="mt-2 text-ink-2">{t("diag.subtitle")}</p>
+          <h1 className="text-4xl font-medium sm:text-5xl">
+            {initialDomain === "crop" ? (lang === "hi" ? "फसल की जाँच" : "Check a crop") : initialDomain === "livestock" ? (lang === "hi" ? "पशु की जाँच" : "Check an animal") : t("diag.title")}
+          </h1>
+          <p className="mt-2 text-ink-2">
+            {initialDomain === "crop" ? (lang === "hi" ? "बीमार पत्ती की साफ़ फोटो लें — रोग, इलाज और बचाव बताएंगे।" : "Take a clear photo of the sick leaf — we'll name the disease, the treatment and how to prevent it.")
+              : initialDomain === "livestock" ? (lang === "hi" ? "पशु के बीमार हिस्से (त्वचा, थन, मुँह, खुर) की फोटो लें।" : "Photograph the affected part — skin, udder, mouth or hoof.") : t("diag.subtitle")}
+          </p>
         </div>
         {view === "result" && (
           <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="flex gap-2">
