@@ -39,6 +39,25 @@ def run_livestock_expert(image_path: str, mode: str = None) -> dict:
 VALID_DOMAINS = ("crop", "livestock")
 DOMAIN_PROMPTS = ("a photo of a plant leaf or crop", "a photo of a cow or livestock animal",
                   "a photo of something else entirely")
+# Several phrasings per domain, summed: one "leaf" prompt lost to "cow" on a close-up of a rotting tomato fruit.
+DOMAIN_GROUPS = {
+    "crop": ("a photo of a plant leaf or crop", "a close-up photo of a diseased fruit or vegetable on the plant",
+             "a photo of a crop growing in a field", "a photo of a plant stem, pod or grain with disease"),
+    "livestock": ("a photo of a cow or livestock animal", "a photo of a buffalo, goat or sheep",
+                  "a close-up photo of an animal's skin, mouth, hoof or udder"),
+    "none": ("a photo of something else entirely", "a photo of food on a plate", "a photo of a person",
+             "a screenshot or document"),
+}
+
+
+def _clip_domain(image_path: str) -> tuple[str, dict]:
+    from PIL import Image
+
+    from src.zone1_edge.semantic import clip_zero_shot as clip
+    labels = tuple(lbl for g in DOMAIN_GROUPS.values() for lbl in g)
+    res = dict(clip.classify(Image.open(image_path), labels))
+    scores = {d: round(sum(float(res.get(lbl, 0.0)) for lbl in g), 3) for d, g in DOMAIN_GROUPS.items()}
+    return max(scores, key=scores.get), scores
 logger = logging.getLogger(__name__)
 
 def compute_entropy(top_k: list) -> float:
@@ -73,14 +92,10 @@ def auto_route(image_path: str, mode: str = None) -> dict:
     # 2. Real semantic routing with the shared, cached CLIP (was: a new pipeline per request, loaded from a
     #    local dir that is empty on a fresh clone -> silently fell back to the filename heuristic).
     try:
-        from PIL import Image
-
-        from src.zone1_edge.semantic import clip_zero_shot as clip
-        res = clip.classify(Image.open(image_path), DOMAIN_PROMPTS)
-        top_label = res[0][0]
-        if top_label == DOMAIN_PROMPTS[0]:
+        top, _ = _clip_domain(image_path)
+        if top == "crop":
             chosen, expert_res = "crop", run_crop_expert(image_path, mode=mode)
-        elif top_label == DOMAIN_PROMPTS[1]:
+        elif top == "livestock":
             chosen, expert_res = "livestock", run_livestock_expert(image_path, mode=mode)
         else:
             chosen, expert_res = "none", None
@@ -134,13 +149,7 @@ def detect_domain(image_path: str, mode: str = None) -> dict:
             return {"domain": "livestock", "scores": {}, "method": "filename"}
         return {"domain": "none", "scores": {}, "method": "filename"}
     try:
-        from PIL import Image
-
-        from src.zone1_edge.semantic import clip_zero_shot as clip
-        res = clip.classify(Image.open(image_path), DOMAIN_PROMPTS)
-        scores = {lbl: round(float(p), 3) for lbl, p in res}
-        top = res[0][0]
-        domain = "crop" if top == DOMAIN_PROMPTS[0] else "livestock" if top == DOMAIN_PROMPTS[1] else "none"
+        domain, scores = _clip_domain(image_path)
         return {"domain": domain, "scores": scores, "method": "clip"}
     except Exception as e:  # noqa: BLE001
         logger.warning("Semantic router failed (%s), falling back to heuristic.", e)
