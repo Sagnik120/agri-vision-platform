@@ -44,8 +44,8 @@ export interface MarketResult {
   origin: { name: string } | null; markets: MandiRow[]; best: MandiRow | null; nearest: MandiRow | null; insight: string | null;
   summary: { count: number; min: number | null; max: number | null; median: number | null };
   assumptions: { transport_rs_per_qtl_km: number; market_charges_pct: number; road_factor: number };
-  data: { source: string; provider?: string; snapshot_date?: string; retrieved_at: string; total_available?: number; key_type?: string }; msp_tip: string | null;
-  trace?: TraceStep[]; query?: string;
+  data: { source: string; provider?: string; snapshot_date?: string; fallback_from_state?: string; retrieved_at: string; total_available?: number; key_type?: string }; msp_tip: string | null;
+  trace?: TraceStep[]; query?: string; requested_state?: string | null;
 }
 
 export interface Reminder { key: string; title: string; title_hi?: string; every_days: number; note: string; last_done: string | null; due_date: string; state: "overdue" | "due" | "ok" }

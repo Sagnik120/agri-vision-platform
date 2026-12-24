@@ -94,7 +94,10 @@ export function SellView() {
           <ResultsHeading query={r.query ?? ""} count={r.markets.length} onClear={() => setQuery("")}
                           suggestedLabel={hi ? `${name(r.crop)} — ${r.state ?? "भारत"} की मंडियां` : `${name(r.crop)} — mandis in ${r.state ?? "India"}`} />
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={r.data.source === "snapshot" ? "amber" : "leaf"}>
+            {r.data.fallback_from_state && (
+              <Badge>{hi ? `${r.data.fallback_from_state} में हाल की रिपोर्ट नहीं — आस-पास और देश भर की मंडियां` : `No recent ${r.data.fallback_from_state} reports — nearby and all-India mandis`}</Badge>
+            )}
+            <Badge tone={r.data.source === "snapshot" ? "neutral" : "leaf"}>
               {r.data.source === "snapshot" ? t("sell.snapshot", { date: r.data.snapshot_date ?? "" }) : t("sell.live")}
             </Badge>
             {r.summary.count > 0 && <Badge>{n(t("sell.range", { min: Math.round(r.summary.min!).toLocaleString("en-IN"), max: Math.round(r.summary.max!).toLocaleString("en-IN"), n: r.summary.count }))}</Badge>}
