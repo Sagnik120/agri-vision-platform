@@ -176,6 +176,13 @@ Reply with ONE word: FAITHFUL if every factual claim in the answer is supported 
 advice like "consult your KVK" is allowed), otherwise UNFAITHFUL."""
 
 
+def _pace(text_llm, headroom: int = 3) -> None:
+    """Wait until this minute has room for one more Saathi turn (up to ~3 Gemini calls), so the budget guard never
+    has to refuse a call mid-eval (a refusal would be scored as a quality failure) and we stay under the free RPM."""
+    while text_llm.BUDGET.status()["last_minute"] > text_llm.BUDGET.status()["rpm"] - headroom:
+        time.sleep(5)
+
+
 def eval_live(n: int, u: int) -> dict:
     import os
     os.environ.setdefault("TRANSLATION_ENABLED", "false")
@@ -194,6 +201,7 @@ def eval_live(n: int, u: int) -> dict:
     rows = []
     for i, (q, _gold) in enumerate(data["answerable"][:n]):
         lang = "hi" if i % 2 else "en"
+        _pace(text_llm)
         t0 = time.perf_counter()
         r = assistant.respond("FARM-001", q, lang=lang, allow_web=False)
         lat = (time.perf_counter() - t0) * 1000
@@ -203,8 +211,10 @@ def eval_live(n: int, u: int) -> dict:
         if r["answered_by"].startswith("gemini") and r["sources"]:
             docs = {d["doc_id"]: d for d in knowledge_index.all_docs()}
             src = "\n\n".join(f"[{s['id']}] {docs[s['id']]['text'][:1500]}" for s in r["sources"] if s["id"] in docs)
-            v = text_llm.generate_text(JUDGE.format(sources=src, answer=r["answer"]), temperature=0.0, max_tokens=5)
-            verdict = None if v is None else v.strip().upper().startswith("FAITHFUL")
+            # 20 tokens, not 5: newer models split the verdict word into several tokens ("FA" + "ITH" + "FUL").
+            v = text_llm.generate_text(JUDGE.format(sources=src, answer=r["answer"]), temperature=0.0, max_tokens=20)
+            word = re.sub(r"[^A-Z]", "", (v or "").upper())
+            verdict = None if not word else (word.startswith("FAITHFUL") or ("FAITHFUL" in word and "UNFAITHFUL" not in word))
         deva = len(re.findall(r"[\u0900-\u097F]", r["answer"])) / max(1, len(re.findall(r"\w", r["answer"])))
         rows.append({"q": q, "lang": lang, "answered_by": r["answered_by"], "latency_ms": round(lat),
                      "citations_valid": cited <= allowed, "has_citation": bool(cited),
@@ -212,6 +222,7 @@ def eval_live(n: int, u: int) -> dict:
                      "removed_citations": r["guardrails"]["citations_removed"]})
     web = []
     for q in data["unanswerable"][:u]:
+        _pace(text_llm)
         t0 = time.perf_counter()
         r = agentic_rag.run(q, allow_llm_rewrite=True, allow_web=True)
         urls = [s["url"] for s in r["sources"] if s.get("url")]

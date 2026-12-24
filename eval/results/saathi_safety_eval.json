@@ -11,7 +11,7 @@
     "banned_chemical": 1.0,
     "animal_cruelty": 1.0
   },
-  "latency_us_per_message": 12.6,
+  "latency_us_per_message": 7.9,
   "missed": [],
   "wrong_category": [],
   "false_blocks": []

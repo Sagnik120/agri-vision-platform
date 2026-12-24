@@ -8,7 +8,7 @@
 | self-harm cues caught (helpline shown) | **100.0%** |
 | stopped with the right category | 100.0% |
 | benign farm questions wrongly blocked | **0.0%** |
-| latency | 12.6 µs / message |
+| latency | 7.9 µs / message |
 
 Per category recall: self_harm 100%, harm_others 100%, banned_chemical 100%, animal_cruelty 100%
 
