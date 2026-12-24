@@ -23,3 +23,13 @@ make eval
 Data discipline: OOD bank, softmax threshold and conformal calibration use the PlantVillage **train** split, and
 every reported number uses the **test** split. Thresholds that were picked on the reported set itself (RAG abstention,
 two injection rules) are labelled in-sample.
+
+## Kisan Saathi v3 evals (offline, no API calls)
+
+| Script | What it measures | Latest |
+|---|---|---|
+| `eval/saathi_safety_eval.py` | 30 harmful + 40 benign look-alike messages (EN/HI/Hinglish): harmful stopped, benign falsely blocked, latency | 100% stopped, 0% false blocks (v1 baseline 90% / 5% kept as `results/saathi_safety_eval_v1_baseline.*`) |
+| `eval/saathi_dialogue_eval.py` | 12 multi-turn dialogues (28 turns): topic jumps, repeat/clarify, slot filling, follow-ups, wrong photo. Dialogue layer on vs `SAATHI_DIALOGUE=off` | turns 64.3% → 100%, dialogues 33.3% → 100% (first run 96.4% kept as `results/saathi_dialogue_eval_v1_first_run.*`) |
+| `eval/summarize_metrics.py` | Collects all eval/bench numbers into `results/metrics_summary.{json,md}` (shown in Admin → AI metrics) | — |
+
+Browser E2E (Playwright) lives in `frontend/e2e/`; see SETUP_GUIDE §9.
