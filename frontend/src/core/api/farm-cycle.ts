@@ -1,7 +1,7 @@
 /** Farm-cycle (Plan / Grow / Sell / Livestock) and Kisan Saathi endpoints. */
 import type {
   Catalog, CropPlan, FarmWeather, Herd, MarketResult, PlanQuery, PlanResult, SaathiMessage, SaathiReply, SaathiSession,
-  SaathiStatus, SchemeProfile, SchemeResult,
+  SaathiStatus, SchemeProfile, SchemeResult, PlanSearchResult, SchemeSearchResult,
 } from "../farm-cycle-types";
 import { request } from "./client";
 
@@ -9,6 +9,13 @@ export const farmCycleApi = {
   catalog: () => request<Catalog>("/catalog"),
   weather: (place?: string) => request<FarmWeather>(`/weather${place ? `?place=${encodeURIComponent(place)}` : ""}`),
   recommend: (q: PlanQuery) => request<PlanResult>("/plan/recommend", { method: "POST", json: q }),
+  planSearch: (q: string, base: PlanQuery) => request<PlanSearchResult>("/plan/search", { method: "POST", json: { ...base, q } }),
+  schemeSearch: (q: string, p: SchemeProfile) => request<SchemeSearchResult>("/schemes/search", { method: "POST", json: { ...p, q } }),
+  marketSearch: (q: string, state: string | null, quantity: number, transport: number) => {
+    const s = new URLSearchParams({ q, quantity_qtl: String(quantity), transport_rs_per_qtl_km: String(transport) });
+    if (state) s.set("state", state);
+    return request<MarketResult>(`/market/search?${s}`);
+  },
   schemes: (p: SchemeProfile) => request<SchemeResult>("/schemes/match", { method: "POST", json: p }),
   plans: () => request<{ plans: CropPlan[] }>("/tracker"),
   addPlan: (crop: string, sowing_date: string, area_acres?: number | null) =>

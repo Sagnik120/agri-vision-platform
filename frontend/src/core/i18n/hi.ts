@@ -346,6 +346,7 @@ export const hi: Record<MessageKey, string> = {
   "admin.nav.overview": "सारांश",
   "admin.nav.checks": "सभी जांच",
   "admin.nav.farmers": "किसान",
+  "admin.nav.farm": "खेती गतिविधि",
   "admin.nav.safety": "सुरक्षा अलर्ट",
   "admin.nav.assistant": "साथी विश्लेषण",
   "admin.nav.ai": "AI मेट्रिक्स",

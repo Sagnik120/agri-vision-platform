@@ -18,12 +18,17 @@ export interface FarmWeather {
   days?: WeatherDay[]; advisories?: WeatherAdvisory[]; data_source?: string; provider?: string;
 }
 
-export interface CropRecommendation {
+export interface CropRecommendation { live_price?: LivePrice;
   key: string; name: string; name_hi?: string; score: number; duration_days: number; water: string;
   reasons: string[]; risks: string[];
   economics: { gross_per_acre: number; cost_per_acre: number; net_per_acre: number; net_total_low: number; net_total_high: number; price_basis: string; price_qtl: number; yield_qtl_acre: number };
 }
 export interface PlanResult { season: Season; state: string | null; irrigation: Irrigation; acres: number; mean_temp_c: number | null; recommendations: CropRecommendation[]; data_note: string; sources: string[] }
+export interface TraceStep { step: string; label: string; detail?: string; method?: string; source?: string | null; ms?: number | null }
+export interface LivePrice { median: number; reports: number; source: string; date?: string | null; vs_catalog_pct: number }
+export interface PlanSearchResult extends PlanResult { query: string; filters: Record<string, unknown>; understood_by: string; trace: TraceStep[]; total_ms: number; candidates: number }
+export interface SchemeHit extends Scheme { status: "eligible" | "maybe" | "not_eligible"; relevance?: number; matched?: string[] }
+export interface SchemeSearchResult { query: string; mode: "suggested" | "search"; results: SchemeHit[]; trace: TraceStep[]; total_ms: number; understood_by: string; note: string; reviewed: string; web: { text: string; sources: { title: string; url: string }[] } | null }
 export interface PlanQuery { state?: string | null; season?: Season | null; irrigation: Irrigation; acres: number; has_storage: boolean }
 
 export interface Scheme { id: string; name: string; name_hi?: string; category: string; benefit: string; benefit_hi?: string; eligibility_text: string; documents: string[]; how_to_apply: string; url: string; why_not?: string }
@@ -39,7 +44,8 @@ export interface MarketResult {
   origin: { name: string } | null; markets: MandiRow[]; best: MandiRow | null; nearest: MandiRow | null; insight: string | null;
   summary: { count: number; min: number | null; max: number | null; median: number | null };
   assumptions: { transport_rs_per_qtl_km: number; market_charges_pct: number; road_factor: number };
-  data: { source: string; provider?: string; snapshot_date?: string; retrieved_at: string }; msp_tip: string | null;
+  data: { source: string; provider?: string; snapshot_date?: string; retrieved_at: string; total_available?: number; key_type?: string }; msp_tip: string | null;
+  trace?: TraceStep[]; query?: string;
 }
 
 export interface Reminder { key: string; title: string; title_hi?: string; every_days: number; note: string; last_done: string | null; due_date: string; state: "overdue" | "due" | "ok" }

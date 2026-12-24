@@ -344,6 +344,7 @@ export const en = {
   "admin.nav.overview": "Overview",
   "admin.nav.checks": "All checks",
   "admin.nav.farmers": "Farmers",
+  "admin.nav.farm": "Farm activity",
   "admin.nav.safety": "Safety alerts",
   "admin.nav.assistant": "Saathi analytics",
   "admin.nav.ai": "AI metrics",
