@@ -152,6 +152,16 @@ page, becomes the 5-second hook clip; Scene 11 is part of the close.)*
   - `cow_photo.jpeg`: recognised as an animal. Use it if you want a livestock check.
   - Both leaves are from the public PlantVillage set. The tomato-*fruit* photo (`demo_data/crop/diseased/1.png`) works
     too, but the model is unsure on fruit and passes it to Gemini, so the result is weaker on camera.
+- **Mandi prices never dead-end.** If a state has no recent report for a crop (for example tomato or onion in Uttar
+  Pradesh today), Saathi and the Sell page say so in one line and show nearby and all-India prices. For the
+  smoothest take, say **"गेहूं का भाव क्या है?"** (wheat price): UP wheat has live reports and a nearby best mandi
+  (Agra, about 43 km).
+- **Farm history is clean.** The test records from earlier (a tomato photo labelled "foot and mouth", a cow photo
+  labelled "tomato") were deleted from the database, and every record shows its own photo.
+  - A new guard means a crop check can never return an animal disease, and an animal check can never return a crop disease.
+- **Admin → AI metrics** is now one screen: 4 headline numbers, one before → after chart, and every other metric in
+  a collapsed "All metrics" table. Open it and pause 3 seconds; don't expand the table on camera.
+- **Admin → System** shows only the models in use (all green), Hindi via Gemini, and PostgreSQL · Neon (cloud).
 - **Emergency switch:** if Gemini misbehaves while you record, set `GEMINI_ENABLED=false` in `.env` and restart the
   backend. Everything keeps working offline: rules, knowledge base, vision models, mandi and weather.
 - **Gemini use per take:** about 10–15 requests for a full demo. Record scene by scene, and don't repeat the Saathi
