@@ -69,3 +69,13 @@ Please open a private security advisory on the repository instead of a public is
 - **Demo accounts** (`AGRIVISION_DEMO_LOGIN`): fictional personas with fixed data. The production guard (`AGRIVISION_ENV=production`) **refuses to start** while demo login is on.
 - **Photo uploads in chat:** byte-level type validation, per-farm diagnosis limits, 15-minute expiry for held (mismatched) photos, and a 300-character note cap.
 - **E2E tests** run against an isolated API (throwaway SQLite DB, Gemini disabled), so a test run can never spend API quota.
+
+## v4 additions (cost and quota safety, data hygiene)
+
+- **No surprise bills on the free tier:** every Gemini request (Saathi text and photo advisories) goes through one persisted
+  budget (default 8/min, 150/day). A 429 is never retried: text pauses for 2 minutes, web search for 1 hour.
+  `GEMINI_SEARCH_RPD=0` turns web search off.
+- **No cross-record photo leaks:** saving a diagnosis image removes any leftover file with the same id, so a farmer can never
+  see another record's photo.
+- **Admin system page** shows the database engine and provider only (for example "PostgreSQL · Neon (cloud)"), never the
+  connection string.

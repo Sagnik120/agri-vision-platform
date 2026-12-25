@@ -352,3 +352,45 @@ but the UI looked like a static filter list, so the work behind them was invisib
 **Measured** in `eval/search_eval.py`: understanding 95.7% → 100%; scheme top-1 70% (keywords only) → 100%.
 These are in-sample numbers.
 
+
+## v4: demo hardening (December 2026)
+
+Changes made while preparing the recorded demo. Each one fixed a failure seen in a real run.
+
+**Gemini client lifetime.** `text_llm._client()` now keeps one client per (key, timeout). A throwaway client could be
+garbage-collected mid-request ("client has been closed"), so every Saathi Gemini call silently fell back to rules.
+
+**Free-tier quota safety.**
+| Situation | Behaviour |
+|---|---|
+| Any Gemini call (Saathi text **and** photo advisories) | counted by `BudgetGuard` (default 8/min, 150/day) |
+| 429 / RESOURCE_EXHAUSTED on text | no retry; text calls pause for 2 minutes (`TEXT_QUOTA_COOLDOWN_S`) |
+| 429 on the photo advisory | `retry_with_backoff(..., retry_quota=False)`: never re-sent |
+| 429 on Google Search grounding | search pauses for 1 hour; text answers continue |
+| Search not available on the plan | `GEMINI_SEARCH_RPD=0` turns web search off; answers come from the vetted KB |
+
+**Photo domain router.** CLIP compared one "plant leaf" prompt against "cow" and lost on a close-up of a rotting tomato
+fruit. It now sums several prompts per domain (leaf, diseased fruit/vegetable, field crop, stem/pod/grain; cow, buffalo/goat,
+skin/hoof/udder close-up; and non-farm prompts). Spot check: tomato fruit → crop 0.994; PlantVillage 127/127 crop;
+far-OOD 34/34 none; both cattle photos livestock.
+
+**Domain guard.** `diagnosis_service.domain_mismatch()` turns a crop record with an animal disease (or the reverse) into
+"Unknown / insufficient evidence" before anything is saved. Word lists avoid false hits ("foot rot", "cowpea").
+
+**Photo storage.** Images are stored as `var/uploads/<observation_id>.<ext>`. Saving now deletes other extensions for the same
+id, so a leftover file from another database can never show on a new record.
+
+**Mandi prices never dead-end.** If a state has no recent report for a crop, `best_markets` repeats the search for all of
+India and labels it (`fallback_from_state`, plus a `widen` trace step). Mandis within 800 km are ranked first, and Saathi
+won't name a "best" mandi that is farther away. Price reports below 20% of the median are dropped as reporting slips.
+
+**Hindi without the gated model.** IndicTrans2 is optional (`TRANSLATION_ENABLED=false`). Gemini writes Hindi answers
+directly, and Hindi photo results are translated in one Gemini call (`assistant.translate_many_hi`).
+
+**Saathi opening.** Every conversation opens the same way: Namaste → "Hindi or English?" → the capabilities intro in
+the chosen language. The remembered-language shortcut was removed.
+
+**Vision re-evaluated on the active MoE.** On the public PlantVillage eval set (n=754), top-1 accuracy is 80.8% and
+macro-F1 is 0.77, versus 94.5% on the GPU test split. The gap comes mostly from the MoE gate sending some species to the
+wrong expert. Conformal calibration on the MoE gives qhat = 1.0, so prediction sets are always the top 3 (coverage
+0.84). We report this as it is rather than tune it away.

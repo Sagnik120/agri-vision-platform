@@ -111,6 +111,7 @@ Without it, Saathi works only from fixed rules and the offline knowledge base.
    - at most 8 requests a minute (the free limit is 15);
    - at most 150 requests a day;
    - at most 40 web searches a day.
+   - On the free tier, `gemini-3.5-flash-lite` has no search quota: set `GEMINI_SEARCH_RPD=0` to turn web search off (answers then come from the vetted knowledge base).
 
    The app refuses to send more than this.
 9. Optional: in AI Studio, open **Usage / Rate limits** (left menu) to see your model's free daily limit.
@@ -178,6 +179,10 @@ These are just edits in `.env`.
 6. Save `.env`.
 
 ## A4. Hugging Face token — offline Hindi translation (optional, 5 minutes)
+
+> **You can skip A4 (December 2026).** With a Gemini key, Hindi works without this model: Gemini writes Hindi answers,
+> and photo results are translated with one Gemini call. To skip it, set `TRANSLATION_ENABLED=false` in `.env`, so the app
+> doesn't try the gated download.
 
 **Needed for full Hindi.** The translation model (`ai4bharat/indictrans2-en-indic-dist-200M`) is gated on Hugging Face
 and is **not** downloaded on this laptop yet. (An earlier version of this guide wrongly said it was.)

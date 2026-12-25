@@ -132,3 +132,11 @@ Environment variables (see `.env.example`): `TTS_ENABLED` (default `true`), `TTS
   LLM are all faked, so there are no network calls and no costs.
 - Frontend: `tsc`, `eslint` and `next build` pass. The bilingual reply parsers were checked against 30 cases
   (Hindi and English, Devanagari digits, Hindi number words, Fahrenheit, "no" vs "now").
+
+## 9. December 2026 update
+
+- **Hindi without IndicTrans2:** when the local translator is off or not downloaded (`TRANSLATION_ENABLED=false`),
+  Gemini answers directly in Hindi, and photo results are translated with one budget-guarded Gemini call. With no Gemini
+  either, the hand-translated knowledge-base text is used.
+- **Fixed opening:** each conversation starts with Namaste and the language question ("Hindi or English?"), then the
+  capabilities intro in the chosen language.
