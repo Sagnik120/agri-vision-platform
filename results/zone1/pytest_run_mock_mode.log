@@ -1,7 +1,7 @@
 ============================= test session starts ==============================
 platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.6.0 -- /tmp/venvtest/bin/python
 cachedir: .pytest_cache
-rootdir: /home/claude/agri-vision-platform
+rootdir: /home/user/agri-vision-platform
 collecting ... collected 38 items
 
 tests/zone1/test_confidence_gate.py::test_high_confidence_high_agreement_routes_local PASSED [  2%]

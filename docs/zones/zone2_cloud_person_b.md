@@ -1,7 +1,7 @@
 # Person B — Build Guide (Zone 2: Cloud/RAG/Voice + Zone 3: Farm Memory + UI Shell)
 
 > **Read this whole file before writing code.** It is written so you can paste
-> it directly into an AI coding agent (Claude Code / Cursor) as context. Every
+> it directly into an AI coding agent as context. Every
 > file below is currently a STUB with a docstring describing exactly what it
 > must do, its exact function signature, and which contract shape
 > (see `/contract.md` at repo root) it must produce/consume. Nothing here is
