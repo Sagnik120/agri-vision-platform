@@ -2,7 +2,7 @@
 
 Model: **fine-tuned MoE (ONNX MobileNetV3 experts)** (29 labels). Images: 960 (in-dist 760, near-OOD 0, far-OOD 200).
 
-In-distribution accuracy **0.8077**, macro-F1 **0.7724** (n=754 not rejected). Zone 1 pipeline p50 latency 56.7 ms/image (CPU).
+In-distribution accuracy **0.8077**, macro-F1 **0.7724** (n=754 not rejected). Zone 1 pipeline p50 latency 31.0 ms/image (CPU).
 
 Prediction sets (calibrated, target 90%): coverage 0.8369, mean size 3.0, singletons 0.0.
 

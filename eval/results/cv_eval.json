@@ -290,7 +290,7 @@
    "1-knn_sim": 1.0
   }
  },
- "pipeline_latency_ms_p50": 56.7,
+ "pipeline_latency_ms_p50": 31.0,
  "unsafe_local_examples": [],
  "thresholds": {
   "OOD_MIN_TOP1": 0.4,

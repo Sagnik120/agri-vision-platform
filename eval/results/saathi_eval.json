@@ -82,8 +82,8 @@
     "pred": "disease"
    }
   ],
-  "latency_us_p50": 48.0,
-  "latency_us_p95": 76.5
+  "latency_us_p50": 45.4,
+  "latency_us_p95": 68.7
  },
  "intents_holdout": {
   "n": 40,
@@ -195,8 +195,8 @@
     "pred": "off_topic"
    }
   ],
-  "latency_us_p50": 52.2,
-  "latency_us_p95": 83.8
+  "latency_us_p50": 50.5,
+  "latency_us_p95": 67.7
  },
  "retrieval": {
   "current_min_score": 6.0,
@@ -565,132 +565,16 @@
   "n_llm_answers": 7,
   "citation_validity": 1.0,
   "answers_with_citation": 1.0,
-  "faithfulness_llm_judge": 1.0,
   "judged": 7,
+  "faithfulness_llm_judge": 1.0,
   "hindi_script_compliance": 1.0,
   "latency_ms_p50": 1891.5,
   "web_search_success": 0.0,
   "web_latency_ms_p50": 1233.5,
   "gemini_calls_used": 22,
-  "rows": [
-   {
-    "q": "potato leaves have dark brown patches that spread fast in cool wet weather",
-    "lang": "en",
-    "answered_by": "gemini",
-    "latency_ms": 2678,
-    "citations_valid": true,
-    "has_citation": true,
-    "hindi_ok": null,
-    "faithful": true,
-    "removed_citations": 0
-   },
-   {
-    "q": "concentric ring spots on older tomato leaves",
-    "lang": "hi",
-    "answered_by": "gemini",
-    "latency_ms": 2802,
-    "citations_valid": true,
-    "has_citation": true,
-    "hindi_ok": true,
-    "faithful": true,
-    "removed_citations": 0
-   },
-   {
-    "q": "orange powdery pustules on wheat leaves",
-    "lang": "en",
-    "answered_by": "gemini",
-    "latency_ms": 1094,
-    "citations_valid": true,
-    "has_citation": true,
-    "hindi_ok": null,
-    "faithful": true,
-    "removed_citations": 0
-   },
-   {
-    "q": "spindle shaped lesions on rice leaves",
-    "lang": "hi",
-    "answered_by": "gemini",
-    "latency_ms": 2494,
-    "citations_valid": true,
-    "has_citation": true,
-    "hindi_ok": true,
-    "faithful": true,
-    "removed_citations": 0
-   },
-   {
-    "q": "pink bollworm in cotton bolls",
-    "lang": "en",
-    "answered_by": "gemini",
-    "latency_ms": 2056,
-    "citations_valid": true,
-    "has_citation": true,
-    "hindi_ok": null,
-    "faithful": true,
-    "removed_citations": 0
-   },
-   {
-    "q": "cow has blisters in mouth and is limping",
-    "lang": "hi",
-    "answered_by": "gemini",
-    "latency_ms": 1560,
-    "citations_valid": true,
-    "has_citation": true,
-    "hindi_ok": true,
-    "faithful": true,
-    "removed_citations": 0
-   },
-   {
-    "q": "nodules all over the skin of my cattle",
-    "lang": "en",
-    "answered_by": "tool:livestock",
-    "latency_ms": 1727,
-    "citations_valid": true,
-    "has_citation": true,
-    "hindi_ok": null,
-    "faithful": null,
-    "removed_citations": 0
-   },
-   {
-    "q": "clots in milk and swollen udder",
-    "lang": "hi",
-    "answered_by": "gemini",
-    "latency_ms": 1544,
-    "citations_valid": true,
-    "has_citation": true,
-    "hindi_ok": true,
-    "faithful": true,
-    "removed_citations": 0
-   }
-  ],
-  "web": [
-   {
-    "q": "how to grow dragon fruit in a desert climate",
-    "status": "abstain",
-    "n_sources": 0,
-    "latency_ms": 2237,
-    "gov_or_research_sources": 0
-   },
-   {
-    "q": "what is the subsidy for agricultural drones in Kerala",
-    "status": "kb",
-    "n_sources": 3,
-    "latency_ms": 1033,
-    "gov_or_research_sources": 2
-   },
-   {
-    "q": "how to rear shrimp in brackish water ponds",
-    "status": "kb",
-    "n_sources": 1,
-    "latency_ms": 641,
-    "gov_or_research_sources": 1
-   },
-   {
-    "q": "saffron cultivation in Kashmir",
-    "status": "abstain",
-    "n_sources": 0,
-    "latency_ms": 1434,
-    "gov_or_research_sources": 0
-   }
-  ]
+  "run_date": "2026-12-24",
+  "model": "gemini-3.5-flash-lite",
+  "carried_over": true,
+  "note": "restored from the 2026-12-24 live run log after an offline rerun overwrote it"
  }
 }

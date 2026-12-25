@@ -40,10 +40,10 @@ Ablation — one variable (profit basis) changed at a time:
 
 ## 3. Sell: value of ranking mandis by money-in-hand
 
-Real Agmarknet records from 2026-12-23; 59 (crop, state, farmer-district) cases with ≥3 geocoded mandis. Transport ₹1.0/qtl/km × road factor 1.3, market charges 2.0%.
+Real Agmarknet records from 2026-12-23; 56 (crop, state, farmer-district) cases with ≥3 geocoded mandis. Transport ₹1.0/qtl/km × road factor 1.3, market charges 2.0%.
 
-- The best mandi after transport is **not the highest-price mandi in 44%** of cases, and not the nearest mandi in 58%.
-- Gain vs selling at the nearest mandi: median ₹76/qtl, mean ₹327.2/qtl (max ₹1749).
-- Gain vs driving to the highest-price mandi: median ₹0/qtl (max ₹1700).
+- The best mandi after transport is **not the highest-price mandi in 46%** of cases, and not the nearest mandi in 55%.
+- Gain vs selling at the nearest mandi: median ₹101.5/qtl, mean ₹352.2/qtl (max ₹2086).
+- Gain vs driving to the highest-price mandi: median ₹0.0/qtl (max ₹1700).
 
 Caveat: straight-line distance × 1.3, a flat transport rate, and one day's prices — a decision aid, not a guarantee.
