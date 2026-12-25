@@ -295,6 +295,11 @@ def main():
            "retrieval": eval_retrieval()}
     if args.gemini:
         res["live"] = eval_live(args.n, args.u)
+    else:  # an offline rerun must not erase the last (paid-for, budgeted) live result
+        prev = OUT / "saathi_eval.json"
+        old = json.loads(prev.read_text()).get("live") if prev.exists() else None
+        if old and not old.get("skipped"):
+            res["live"] = {**old, "carried_over": True}
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "saathi_eval.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     (OUT / "saathi_eval.md").write_text(to_md(res))
