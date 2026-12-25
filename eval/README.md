@@ -32,7 +32,7 @@ two injection rules) are labelled in-sample.
 | `eval/saathi_dialogue_eval.py` | 12 multi-turn dialogues (28 turns): topic jumps, repeat/clarify, slot filling, follow-ups, wrong photo. Dialogue layer on vs `SAATHI_DIALOGUE=off` | turns 64.3% → 100%, dialogues 33.3% → 100% (first run 96.4% kept as `results/saathi_dialogue_eval_v1_first_run.*`) |
 | `eval/summarize_metrics.py` | Collects all eval/bench numbers into `results/metrics_summary.{json,md}` (shown in Admin → AI metrics) | — |
 
-Browser E2E (Playwright) lives in `frontend/e2e/`; see SETUP_GUIDE §9.
+Browser E2E (Playwright) lives in `frontend/e2e/`; see `frontend/e2e/`.
 
 ### Free-text search eval (`eval/search_eval.py`, offline)
 

@@ -40,4 +40,4 @@ Full set: 44 answerable + 25 unanswerable questions. MIN_SCORE = 7.0.
 
 ## C. Live LLM stage
 
-Not run (pass --gemini). See SETUP_GUIDE.md → 'Run the Gemini evals'.
+Not run (pass --gemini). Run `python eval/saathi_eval.py --gemini --n 8 --u 4` (serial, free tier).
