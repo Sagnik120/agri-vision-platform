@@ -50,3 +50,7 @@ data/
 
 # Runtime state (DB, uploads, TTS cache)
 var/
+
+# Hackathon submission media (videos, slide decks): large binaries, shared via the Drive link in README
+demo_docs/
+/AgriVision_Demo_Slides_v3.pptx
