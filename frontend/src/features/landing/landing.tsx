@@ -23,7 +23,7 @@ const C = {
     trust: ["Works offline", "Hindi & English, voice or text", "Free for farmers", "Says “I don't know” instead of guessing"],
     statsTitle: "Measured, not claimed",
     stats: [["94.5%", "crop disease accuracy (fine-tuned experts)"], ["1.3 ms", "edge model inference on a laptop CPU (13× faster)"],
-            ["100%", "harmful requests stopped in safety tests"], ["+₹76/qtl", "median extra vs the nearest mandi"]],
+            ["100%", "harmful requests stopped in safety tests"], ["+₹101/qtl", "median extra vs the nearest mandi"]],
     cycleEyebrow: "One app for the whole season", cycleTitle: "From choosing a crop to getting the best price",
     cycle: [
       { icon: Tractor, t: "Plan", d: "Best crops for your state, season, water and land — with expected income and risks.", q: "“Which crop should I grow this rabi?”" },
@@ -74,7 +74,7 @@ const C = {
     trust: ["बिना इंटरनेट भी चलता है", "हिंदी और अंग्रेज़ी, बोलकर या लिखकर", "किसानों के लिए मुफ़्त", "अंदाज़ा नहीं — पता न हो तो साफ़ बताता है"],
     statsTitle: "दावे नहीं, मापे गए नतीजे",
     stats: [["94.5%", "फसल रोग पहचान सटीकता"], ["1.3 ms", "लैपटॉप CPU पर मॉडल का समय (13× तेज़)"],
-            ["100%", "सुरक्षा जाँच में हानिकारक सवाल रोके"], ["+₹76/क्विं.", "नज़दीकी मंडी से ज़्यादा (औसत)"]],
+            ["100%", "सुरक्षा जाँच में हानिकारक सवाल रोके"], ["+₹101/क्विं.", "नज़दीकी मंडी से ज़्यादा (औसत)"]],
     cycleEyebrow: "पूरे मौसम के लिए एक ऐप", cycleTitle: "फसल चुनने से लेकर सबसे अच्छे दाम तक",
     cycle: [
       { icon: Tractor, t: "योजना", d: "आपके राज्य, मौसम, पानी और ज़मीन के हिसाब से अच्छी फसलें — अनुमानित कमाई और जोखिम के साथ।", q: "“इस रबी में क्या बोऊं?”" },
