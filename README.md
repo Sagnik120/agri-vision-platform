@@ -14,14 +14,14 @@ Rural farmers lose crops and animals because agronomists and vets are far away, 
 
 🎬 **[Demo video (~10 min)](https://drive.google.com/file/d/1T3S5RL-eMZ8O3rXr0vEm3mfze9qwcSgB/view?usp=drive_link)**. The deck and raw recordings are kept outside the repo (`demo_docs/` is git-ignored).
 
-📐 [DESIGN.md](DESIGN.md) (decisions, trade-offs, limitations) · 🔐 [SECURITY.md](SECURITY.md) · 📊 [eval/](eval/README.md) · ⏱️ [bench/](bench/README.md) · 🧭 [Setup guide](SETUP_GUIDE.md) · 🎙️ [Voice assistant](docs/voice_assistant.md) · OpenAPI: `http://localhost:8000/docs`
+📐 [DESIGN.md](DESIGN.md) (decisions, trade-offs, limitations) · 🔐 [SECURITY.md](SECURITY.md) · 📊 [eval/](eval/README.md) · ⏱️ [bench/](bench/README.md) · 🎙️ [Voice assistant](docs/voice_assistant.md) · OpenAPI: `http://localhost:8000/docs`
 
 *Originally started for SIH 2026; extended for the MHTECHIN Innovation Challenge 2026.*
 
 ---
 
 ## Contents
-[Highlights](#highlights) · [What it does](#what-it-does) · [Architecture](#architecture) · [How it works](#how-it-works) · [Results](#results) · [Reliability and safety](#reliability-and-safety) · [Quickstart](#quickstart) · [Project structure](#project-structure) · [Changelog](#changelog) · [Limitations](#limitations-and-impact)
+[Highlights](#highlights) · [What it does](#what-it-does) · [Architecture](#architecture) · [How it works](#how-it-works) · [Results](#results) · [Reliability and safety](#reliability-and-safety) · [Quickstart](#quickstart) · [Project structure](#project-structure) · [Impact](#impact) · [Team](#team)
 
 ---
 
@@ -131,7 +131,7 @@ Plan, Govt schemes and Sell accept free text in English, Hinglish or Hindi. Ever
 ### 4. Fast enough for a low-end phone
 <p align="center"><img src="docs/assets/diagrams/09_edge_inference.png" alt="Edge inference" width="760" /></p>
 
-Measured on a laptop CPU, batch 1: the PyTorch FP32 baseline (17.83 ms) vs ONNX INT8 (1.32 ms), 13.5× faster, 3.3× smaller, with no accuracy loss. A separate fix removed a per-request model reload: **832 → 14 ms**. On-phone latency has not been measured yet (see [Limitations](#limitations-and-impact)).
+Measured on a laptop CPU, batch 1: the PyTorch FP32 baseline (17.83 ms) vs ONNX INT8 (1.32 ms), 13.5× faster, 3.3× smaller, with no accuracy loss. A separate fix removed a per-request model reload: **832 → 14 ms**.
 
 ---
 
@@ -188,7 +188,7 @@ All numbers come from real runs. Summary: [eval/results/metrics_summary.md](eval
 | **API under load** (1 worker, real models) | diagnose **28 RPS, p50 138 ms, p99 204 ms, 0% errors**; 4× spike: p50 624 ms, still 0% errors | `python bench/api_load.py` |
 </details>
 
-Full tables, failure examples and caveats are in [DESIGN.md](DESIGN.md). PlantVillage is a lab dataset, so field accuracy will be lower (80.8% on the public split already shows the gap). That gap is our top open item.
+Full tables, failure examples and caveats are in [DESIGN.md](DESIGN.md). PlantVillage is a lab dataset, so field accuracy will be lower (80.8% on the public split already shows the gap).
 
 ---
 
@@ -251,7 +251,7 @@ python eval/summarize_metrics.py   # -> eval/results/metrics_summary.{md,json}
 
 **Public demo:** `./demo.sh` starts Ollama (Qwen) + API + web behind Cloudflare quick tunnels (HTTPS, so the mic works).
 
-First time? Follow **[SETUP_GUIDE.md](SETUP_GUIDE.md)**: models from the GPU, free Gemini key, data.gov.in key, Postgres/Neon. It splits setup into Part A (you), Part B (Claude) and Part C (reference); see [Setup: who does what](#setup-who-does-what).
+Optional keys (all free tier): Gemini, data.gov.in and a Postgres URL (e.g. Neon) go in `.env`; see `.env.example`.
 
 ### Try it
 **Fastest (demo accounts):** open `/login` and, under the normal login, tap **Ramesh Kumar** (English) or **Sunita Devi** (Hindi). Then:
@@ -292,62 +292,12 @@ agri-vision-platform/
 
 ---
 
-## Changelog
+## Impact
 
-### v4: demo hardening (December 2026)
-- **Quota-safe Gemini:** one shared client, a budget guard (8/min, 150/day across text and photo advice), no retries on quota errors, and a 2-minute pause, after which everything falls back offline. See DESIGN.md → "v4".
-- **Better photo routing:** the CLIP router uses several prompts per domain, so a tomato fruit is no longer taken for an animal. A domain guard stops crop/livestock cross-diagnoses.
-- **Mandi prices always show:** if a state has no recent reports, nearby and all-India mandis are shown with a label. Outliers are filtered.
-- **Hindi without the gated model:** Gemini translates photo replies in one call when IndicTrans2 is unavailable.
-- **Saathi always asks the language first**, every session.
-- **Admin:** a concise AI-metrics view (headlines plus a before/after chart) and System showing PostgreSQL · Neon.
-- **Evals rerun:** the active model scores 80.8% on the public PlantVillage split. The mandi gain is now +₹101.5/qtl on the latest prices. The live Gemini results are preserved across offline reruns.
-
-### Saathi v3.1
-- Answering a photo question by **typing or speaking** ("फसल की जांच करो", "use the photo I sent") now runs the check.
-  It used to reset Saathi to its intro.
-- **Hybrid understanding:** clear requests are handled by rules; anything else goes to Gemini together with the
-  conversation state, within the free-tier budget. See DESIGN.md → "Saathi v3.1".
-- **Schemes:** the age field can be typed normally.
-- **Tests:** 12 new backend tests (including a fake-LLM path, so no API calls) and 2 new E2E checks; 11/11 E2E pass.
-
-### Search that works like search (Plan, Govt schemes, Sell)
-- **Type a question the way a farmer would.**
-  - "kam paani wali fasal 2 acre"
-  - "गाय का टीका"
-  - "onion price in Maharashtra, 40 quintal"
-
-  The app reads it (rules first; Gemini when a key is set and the rules can't), runs the real engine and shows ranked
-  results, with no query it shows suggestions for your farm:
-  - Plan: the 6-factor crop scorer;
-  - Schemes: the eligibility rule engine plus relevance ranking;
-  - Sell: the mandi ranker by money in hand.
-- **"How we got this"** under every result shows the real steps, data sources (live / cache / snapshot) and timings.
-  Plan also checks **today's mandi price** for the top crops.
-- **Live mandi prices without your own key:** if `DATA_GOV_IN_API_KEY` is empty, the app uses data.gov.in's public sample key
-  (5 pages of 10 rows, cached 6 h). Error replies are never cached, and mandis from other states are filtered out.
-  If it's rate-limited, the saved snapshot is shown.
-- **Admin → Farm activity:** crop plans, animals and farm profiles, plus a live health check of every data source.
-- **New eval** (`eval/search_eval.py`):
-  - queries understood: 95.7% → **100%** (23 EN / Hinglish / Hindi queries, after adding Hindi state names);
-  - scheme ranked first: **100%** vs 70% for keyword-only search (20 queries).
-
-  These are in-sample numbers, Gemini off.
-
-### Setup: who does what
-[SETUP_GUIDE.md → "How this guide works"](SETUP_GUIDE.md#how-this-guide-works) splits setup into Part A (you), Part B (Claude) and Part C (reference):
-- **Part A:** your one-time web steps and keys (Gemini, data.gov.in, weather switch, demo login, Hugging Face, Neon, microphone).
-- **Part B:** the commands Claude runs for you once you say "Part A done": install, check the keys, tests on SQLite and
-  Postgres, build, E2E, evals and benchmarks, all within the Gemini free tier.
+Specialist-grade triage on a low-end phone, in Hindi, without needing internet when the model is sure, and with honest escalation when it is not. Farmers lose fewer animals and less yield, sell for more after transport, and build a private health record of their farm over seasons.
 
 ---
 
-## Limitations and impact
+## Team
 
-**Honest limitations**
-- PlantVillage and the livestock sets are lab or curated images. Expect lower field accuracy: 80.8% on the public split vs 94.5% on the training split. Field data collection is the top open item.
-- Latency is measured on a laptop CPU, not yet on a ₹10,000 Android phone.
-- Several thresholds (RAG abstention, safety rules, planner, search) were tuned on the sets they are reported on; they are labelled *in-sample*.
-- The live Gemini eval is small (8 + 4 questions) to stay inside the free tier.
-
-**Impact:** specialist-grade triage on a low-end phone, in Hindi, without needing internet when the model is sure, and with honest escalation when it is not. Farmers lose fewer animals and less yield, sell for more after transport, and build a private health record of their farm over seasons.
+Built by **Sagnik Chandra** and **Shrusti Jain**.
