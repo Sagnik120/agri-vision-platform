@@ -1,4 +1,4 @@
-# Antigravity Start Here
+# Start Here
 
 Welcome to the Agri-Vision platform development repository.
 
