@@ -10,7 +10,7 @@ The README is not changed yet. Generate the images below, save them where each p
 3. If labels come out misspelled, reply: *"Keep the same layout, fix the spelling of every label exactly as written in the prompt."*
 4. Save each image as **PNG** in `docs/assets/diagrams/`, with the file name given in its section.
 5. Charts with numbers (D8, D9): image models often distort numbers. **Check every number** against
-   `eval/results/metrics_summary.md`. If one is wrong, ask Gemini to redo it, or tell Claude to draw that chart
+   `eval/results/metrics_summary.md`. If one is wrong, ask Gemini to redo it, or draw that chart
    from the data instead.
 
 Where each image goes in the README is listed in its section ("README placement").
@@ -200,7 +200,7 @@ Give "Safety alerts" a brick-red border and "Farm activity" a sky-blue border.
 
 ## After you generate them
 
-Tell Claude: *"Diagrams are saved in docs/assets/diagrams, add them to the README."* Claude will embed each image at its
+Each image is embedded in the README at its
 placement, with alt text, without removing anything.
 
 ---

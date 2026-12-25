@@ -1,6 +1,6 @@
-# Agri·Vision — Pitch Deck Brief (for Claude in the browser)
+# Agri·Vision — Pitch Deck Brief
 
-> **Who this is for:** Claude (browser). You will produce **two deliverables** from this file:
+> **Who this is for:** an AI slide-generation assistant. You will produce **two deliverables** from this file:
 > 1. **`AgriVision_Pitch.pptx`**: a 16:9 PowerPoint pitch deck, light theme, following the design system in Part B and the slide specs in Part D.
 > 2. **`AgriVision_Pitch_Script.docx`** (or a Google Doc if that's easier): the full speaker script, laid out as in Part F.
 >
