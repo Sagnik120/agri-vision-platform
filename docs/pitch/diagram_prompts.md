@@ -67,7 +67,7 @@ Top-to-bottom flow with numbered steps:
 4 "Understand: fast rules first" (ochre) with a side box "Unsure? Gemini reads it with the conversation state" (ochre, dashed) ->
 5 "Act with real tools" splitting into 5 small sky-blue boxes: "Mandi prices (Agmarknet)", "Weather (Open-Meteo)",
 "Crop planner", "Scheme rules", "Photo diagnosis (MoE)" ->
-6 "Agentic RAG: retrieve -> rewrite -> web search if needed" ->
+6 "Agentic RAG: retrieve from vetted knowledge base -> rewrite query -> (optional) web search" ->
 7 "Guardrails: dose redaction, citation check, Hindi output" ->
 8 "Answer: spoken (Talk) or text (Type), with cards and quick replies".
 A thin loop arrow from step 8 back to step 3 labelled "remembers the conversation".
@@ -81,12 +81,12 @@ A thin loop arrow from step 8 back to step 3 labelled "remembers the conversatio
 Diagram 3: "From a phone photo to a safe diagnosis".
 Left-to-right flow:
 "Photo" -> "Quality gate (blur, exposure)" (side exit brick: "Retake: clearer photo") ->
-"Domain router (crop / livestock / not-farm)" (side exit brick: "Not a farm photo") ->
+"Domain router: CLIP, several prompts per domain (crop / livestock / not-farm)" (side exits brick: "Not a farm photo", and ochre: "You said cow but sent a leaf? Ask first") ->
 "MoE gate picks the expert" -> two stacked expert groups: "Crop experts: crop_row, crop_perennial" and
 "Livestock experts: FMD, Lumpy skin" (both labelled "fine-tuned, ONNX INT8") ->
 "Out-of-distribution + conformal check" (ochre) ->
 "Confidence gate" which splits: green arrow "confident -> answer on device", ochre arrow "unsure -> cloud assist + RAG" ->
-"Guardrails" -> "Farmer answer + saved to farm history".
+"Guardrails + domain check (a crop never gets an animal disease, and vice versa)" -> "Farmer answer + saved to farm history".
 Small caption under the experts: "Crop accuracy 77.3% -> 94.5% · Livestock 83.6% -> 89.5%".
 ```
 
@@ -128,8 +128,9 @@ Caption at the bottom: "Same pattern on Govt schemes and Sell at mandi".
 ```
 Diagram 6: "Live when possible, never broken".
 Three horizontal rows, each a left-to-right chain of fallbacks:
-Row "Mandi prices": "Your data.gov.in key" -> "Public sample key (5 pages in parallel)" -> "6-hour cache" -> "Dated snapshot (labelled not live)".
-Row "Gemini": "Budget guard: 8/min, 150/day" -> "Gemini answer" -> "Offline knowledge base + rules".
+Row "Mandi prices": "Your data.gov.in key" -> "Public sample key (5 pages in parallel)" -> "6-hour cache" -> "Dated Agmarknet snapshot" -> "No reports in your state? Nearby + all-India mandis (labelled)".
+Row "Gemini": "Budget guard: 8/min, 150/day (text + photo advice)" -> "Gemini answer (no retry on quota errors; 2-minute pause)" -> "Offline knowledge base + rules".
+Row "Hindi": "Gemini writes Hindi directly" -> "Optional IndicTrans2 on device" -> "Hand-translated knowledge base".
 Row "Database": "PostgreSQL with pooling" -> "SQLite file (zero setup)".
 Arrows between boxes labelled "if unavailable". Leftmost boxes sky blue, rightmost boxes leaf green labelled "always works".
 A small brick note: "Errors are never cached · other states' mandis filtered out".
@@ -188,10 +189,10 @@ Grey bars for FP32, leaf-green for INT8, values printed on the bars. Footnote: "
 
 ```
 Diagram 10: "Admin portal" as a simple sitemap.
-Top box "Admin portal" (forest green) with 8 child boxes in a grid:
+Top box "Admin portal" (forest green) with 9 child boxes in a 3 x 3 grid:
 "Overview: checks, regions, conditions", "Checks: every diagnosis with image", "Farmers", "Regional alerts",
 "Farm activity: plans, animals, live data health", "Safety alerts: review queue", "Saathi analytics: topics, answer sources,
-Gemini budget", "AI metrics: every number with source & command", plus "System: models & storage".
+Gemini budget", "AI metrics: 4 headline numbers + before/after chart, every number reproducible", "System: models, database (PostgreSQL · Neon) & storage".
 Give "Safety alerts" a brick-red border and "Farm activity" a sky-blue border.
 ```
 
@@ -201,3 +202,10 @@ Give "Safety alerts" a brick-red border and "Farm activity" a sky-blue border.
 
 Tell Claude: *"Diagrams are saved in docs/assets/diagrams, add them to the README."* Claude will embed each image at its
 placement, with alt text, without removing anything.
+
+---
+
+## Status (2026-12-26)
+All 10 diagrams have been generated and saved in `docs/assets/diagrams/` (`01_architecture.png` … `10_admin_portal.png`), checked against the code and `eval/results/metrics_summary.md`, and embedded in the README. Notes from the check:
+- D9's "FP32" bar is the **PyTorch** FP32 baseline (17.83 ms); ONNX FP32 is 2.6 ms. The README caption says so, and that the timings were taken on a laptop CPU.
+- D8 and D9 numbers match the summary exactly; D10 follows the admin menu order row by row.
