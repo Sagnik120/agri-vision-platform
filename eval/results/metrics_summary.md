@@ -1,6 +1,6 @@
 # Metrics summary
 
-Generated 2026-12-24 15:29 UTC from eval/results and bench/results.
+Generated 2026-12-25 14:23 UTC from eval/results and bench/results.
 
 ## Vision models
 
@@ -62,7 +62,7 @@ Generated 2026-12-24 15:29 UTC from eval/results and bench/results.
 |---|---|---|---|
 | Crop planner: sensible crop in top 3 | 80.0% | **93.3%** | `python eval/farm_cycle_eval.py` |
 | Scheme matcher recall | — | **100.0%** | `python eval/farm_cycle_eval.py` |
-| Extra money vs nearest mandi (median) | — | **76 ₹/qtl** | `python eval/farm_cycle_eval.py` |
+| Extra money vs nearest mandi (median) | — | **101.5 ₹/qtl** | `python eval/farm_cycle_eval.py` |
 | Free-text search: query understood (EN / Hinglish / Hindi) | 95.7% | **100.0%** | `python eval/search_eval.py` |
 | Scheme search: right scheme ranked first | 70.0% | **100.0%** | `python eval/search_eval.py` |
 

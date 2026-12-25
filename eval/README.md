@@ -45,3 +45,20 @@ Browser E2E (Playwright) lives in `frontend/e2e/`; see SETUP_GUIDE §9.
 In-sample hand labels, with Gemini off. Results are in `eval/results/search_eval.{json,md}`; the first run is kept in
 `search_eval_v1_first_run.json`.
 
+
+## Latest rerun (2026-12-25, offline, Gemini off)
+
+All numbers are collected in [`results/metrics_summary.md`](results/metrics_summary.md).
+
+| Script | Latest |
+|---|---|
+| `cv_eval.py` | active model 80.8% on the public PlantVillage split (macro-F1 0.77); unseen crops answered offline 12.5%; OOD AUROC 95.8%; food 0% |
+| `saathi_eval.py` | intent 99.0% dev / 90.0% held-out; agentic RAG hit@3 97.7%; abstains 88% |
+| `saathi_eval.py --gemini --n 8 --u 4` | live run of 2026-12-24 (22 free-tier calls): citations 100%, faithfulness 100%, Hindi 100%, median 1892 ms |
+| `saathi_safety_eval.py` · `saathi_dialogue_eval.py` · `guardrail_eval.py` | 100% / 0% false blocks · 100% · no misses |
+| `farm_cycle_eval.py` | planner top-3 93.3%; schemes 100% recall; best mandi ≠ highest-price in 46%, ≠ nearest in 55%; median +₹101.5/qtl vs nearest (earlier run: +₹76) |
+| `search_eval.py` | 100% understood; right scheme first 100% |
+
+**Live Gemini block is preserved.** An offline `saathi_eval.py` run (without `--gemini`) no longer overwrites the last live result. It copies it over with `"carried_over": true`, so the quota is spent only when you explicitly rerun with `--gemini` (serial, under 8 requests/min).
+
+Benchmarks (`bench/`) were not rerun; their code is unchanged since the 2026-12-22/23 runs.

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24 15:29 UTC",
+  "generated_at": "2026-12-25 14:23 UTC",
   "metrics": [
     {
       "group": "Vision models",
@@ -345,13 +345,13 @@
     {
       "group": "Farm cycle",
       "label": "Extra money vs nearest mandi (median)",
-      "value": 76,
+      "value": 101.5,
       "unit": "₹/qtl",
       "baseline": null,
       "better": "higher",
       "source": "eval/results/farm_cycle_eval.json",
       "command": "python eval/farm_cycle_eval.py",
-      "note": "59 real Agmarknet cases; best ≠ highest price in 44%"
+      "note": "56 real Agmarknet cases; best ≠ highest price in 46%"
     },
     {
       "group": "Farm cycle",
